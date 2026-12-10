@@ -77,6 +77,7 @@
     const AUTH_STORAGE_KEY = 'steadi_auth_creds_v1';
     const SESSION_STORAGE_KEY = 'steadi_auth_session_v1';
     const SHEETS_CONFIG_KEY = 'steadi_sheets_cfg_v1';
+    const DEFAULT_SHEETS_URL = 'https://script.google.com/macros/s/AKfycbxYcE32rkewrN-o0vNRrsPXEHjgIOf23il32-xgCiIHXsy3h_ooh3MiCi-Wc0vKAoSjjw/exec';
     const STORAGE_KEY = 'steadi_finance_v2';
     const EXCHANGE_RATE_IDR = 15800;
 
@@ -104,9 +105,15 @@
     function loadSheetsConfig() {
       try {
         const saved = localStorage.getItem(SHEETS_CONFIG_KEY);
-        if (saved) return JSON.parse(saved);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          return {
+            url: parsed.url || DEFAULT_SHEETS_URL,
+            autoSync: parsed.autoSync !== undefined ? parsed.autoSync : true
+          };
+        }
       } catch (e) {}
-      return { url: '', autoSync: true };
+      return { url: DEFAULT_SHEETS_URL, autoSync: true };
     }
 
     window.authCreds = loadAuthCreds();
@@ -302,6 +309,9 @@
         if (userEl) userEl.textContent = window.authCreds.username;
         window.resetIdleTimer();
         if (typeof renderAll === 'function') renderAll();
+        if (window.sheetsConfig.url && window.sheetsConfig.autoSync && typeof window.syncWithGoogleSheets === 'function') {
+          window.syncWithGoogleSheets('pull', true);
+        }
       } else {
         if (appShell) appShell.classList.add('hidden');
         if (loginScreen) loginScreen.classList.remove('hidden');
@@ -1008,52 +1018,104 @@
       </div>
     </div>
 
-  <!-- 1. MODAL ADD TRANSACTION (RECEIVE / SEND MONEY + SCAN NOTA OCR) -->
-  <div id="tx-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/40 backdrop-blur-xs p-4 overflow-y-auto">
-    <div class="bg-white rounded-[28px] w-full max-w-md p-6 shadow-2xl my-auto max-h-[92vh] overflow-y-auto">
+    <!-- =================================================================== -->
+    <!-- VIEW 3: BUDGETS TAB                                                 -->
+    <!-- =================================================================== -->
+    <div id="view-budgets" class="hidden bg-white rounded-[26px] p-6 shadow-soft">
+      <div class="flex flex-wrap items-center justify-between gap-4 mb-5">
+        <div>
+          <h2 class="text-lg font-bold text-steadi-dark">Anggaran Belanja Bahan Pizza</h2>
+          <p class="text-xs text-steadi-muted">Pantau batas pengeluaran per kategori bahan baku & operasional</p>
+        </div>
+        <button onclick="openModal('budget-modal')" class="px-4 py-2 rounded-full bg-steadi-dark hover:bg-black text-white text-xs font-bold transition cursor-pointer">
+          + Tambah Anggaran
+        </button>
+      </div>
+      <div id="budgets-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <!-- Populated dynamically -->
+      </div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- VIEW 4: REPORTS TAB                                                 -->
+    <!-- =================================================================== -->
+    <div id="view-reports" class="hidden bg-white rounded-[26px] p-6 shadow-soft">
+      <div class="flex flex-wrap items-center justify-between gap-4 mb-5">
+        <div>
+          <h2 class="text-lg font-bold text-steadi-dark">Laporan Keuangan Restoran Pizza</h2>
+          <p class="text-xs text-steadi-muted">Ringkasan omzet penjualan & ekspor laporan pembukuan CSV</p>
+        </div>
+        <button onclick="exportTransactionsCSV()" class="px-4 py-2 rounded-full bg-steadi-orange hover:bg-steadi-orangeHover text-white text-xs font-bold shadow-orangeGlow transition cursor-pointer">
+          Export Laporan CSV
+        </button>
+      </div>
+      <div id="reports-summary-cards" class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <!-- Populated dynamically -->
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODALS                                                                -->
+  <!-- ===================================================================== -->
+
+  <!-- 1. MODAL CATAT TRANSAKSI & SCAN NOTA AI -->
+  <div id="tx-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/40 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-[28px] w-full max-w-md p-6 shadow-2xl max-h-[92vh] overflow-y-auto">
       <div class="flex items-center justify-between mb-4">
-        <h3 id="tx-modal-title" class="text-lg font-bold text-steadi-dark">Catat Transaksi</h3>
-        <button onclick="closeModal('tx-modal')" class="w-8 h-8 rounded-full bg-[#F6F7F9] flex items-center justify-center text-steadi-muted hover:text-steadi-dark cursor-pointer">
+        <h3 id="tx-modal-title" class="text-lg font-bold text-steadi-dark">Catat Belanja Bahan Pizza (-)</h3>
+        <button type="button" onclick="closeModal('tx-modal')" class="w-8 h-8 rounded-full bg-[#F6F7F9] flex items-center justify-center text-steadi-muted hover:text-steadi-dark cursor-pointer">
           <i data-lucide="x" class="w-4 h-4"></i>
         </button>
       </div>
 
-      <!-- SCAN / IMPORT FOTO NOTA (OCR) -->
+      <!-- SCAN / IMPORT FOTO NOTA (AI VISION + AUTO-SAVE) -->
       <div id="receipt-ocr-box" class="mb-4 p-3.5 rounded-2xl bg-steadi-orangeSoft/70 border border-dashed border-steadi-orange/50">
         <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-2.5">
             <div class="w-9 h-9 rounded-xl bg-steadi-orange text-white flex items-center justify-center shrink-0 shadow-xs">
-              <i data-lucide="scan-line" class="w-4 h-4"></i>
+              <i data-lucide="sparkles" class="w-4 h-4"></i>
             </div>
             <div>
-              <div class="text-xs font-bold text-steadi-dark">Scan / Import Foto Nota</div>
-              <div class="text-[11px] text-steadi-muted">Otomatis baca teks, nominal & supplier dari struk</div>
+              <div class="text-xs font-bold text-steadi-dark flex items-center gap-1.5">
+                <span>Scan Foto Nota (Gemini AI)</span>
+                <span class="px-1.5 py-0.5 rounded-md bg-steadi-orange text-white text-[9px] font-extrabold">AUTO-INPUT</span>
+              </div>
+              <div class="text-[11px] text-steadi-muted">AI baca struk & otomatis simpan ke Google Sheets</div>
             </div>
           </div>
           <label class="px-3 py-1.5 rounded-full bg-steadi-dark hover:bg-black text-white text-[11px] font-bold cursor-pointer transition shrink-0">
-            <span>Pilih Foto</span>
+            <span>Upload Nota</span>
             <input id="receipt-file-input" type="file" accept="image/*" capture="environment" onchange="handleReceiptUpload(event)" class="hidden" />
           </label>
         </div>
 
-        <!-- Progress & Preview Hasil OCR -->
+        <div class="mt-2.5 pt-2 border-t border-steadi-orange/15 flex items-center justify-between">
+          <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+            <input id="ocr-auto-save-toggle" type="checkbox" checked class="w-3.5 h-3.5 rounded accent-[#F96328] cursor-pointer" />
+            <span class="text-[11px] font-semibold text-steadi-dark">Otomatis input pengeluaran & kirim ke Google Sheets</span>
+          </label>
+        </div>
+
+        <!-- Progress & Preview Hasil AI -->
         <div id="ocr-status-area" class="hidden mt-3 pt-3 border-t border-steadi-orange/20 space-y-2.5">
           <div class="flex items-center gap-3">
             <img id="ocr-preview-img" src="" alt="Preview Nota" class="w-12 h-12 rounded-xl object-cover border border-white shadow-xs shrink-0" />
             <div class="flex-1 min-w-0">
               <div class="flex items-center justify-between text-[11px] font-semibold text-steadi-dark mb-1">
-                <span id="ocr-status-label">Membaca teks nota...</span>
-                <span id="ocr-progress-pct" class="text-steadi-orange font-bold">0%</span>
+                <span id="ocr-status-label">AI menganalisis foto nota...</span>
+                <span id="ocr-progress-pct" class="text-steadi-orange font-bold">25%</span>
               </div>
               <div class="w-full h-1.5 rounded-full bg-white overflow-hidden">
-                <div id="ocr-progress-bar" style="width: 0%" class="h-full bg-steadi-orange transition-all duration-200"></div>
+                <div id="ocr-progress-bar" style="width: 25%" class="h-full bg-steadi-orange transition-all duration-300"></div>
               </div>
             </div>
           </div>
 
           <details class="text-[11px]">
             <summary class="cursor-pointer font-semibold text-steadi-orange hover:underline select-none">
-              Lihat Teks Hasil Terjemahan Nota
+              Lihat Rincian Item & Teks Nota dari AI
             </summary>
             <textarea id="ocr-raw-text" rows="4" readonly class="mt-1.5 w-full p-2.5 rounded-xl bg-white/90 border border-steadi-orange/20 text-[11px] font-mono text-steadi-dark focus:outline-none"></textarea>
           </details>
@@ -1420,18 +1482,130 @@
     };
 
     // =========================================================================
-    // OCR FOTO NOTA BELANJA -> EKSTRAK TEKS, NOMINAL, SUPPLIER & KATEGORI
+    // AI VISION FOTO NOTA -> EKSTRAK STRUKTUR DATA & AUTO-SAVE KE SHEETS
     // =========================================================================
+    function compressImageToBase64(file, maxDim = 1280, quality = 0.85) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('Gagal membaca file gambar.'));
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = () => reject(new Error('Format gambar tidak valid.'));
+          img.onload = () => {
+            let w = img.width;
+            let h = img.height;
+            if (w > maxDim || h > maxDim) {
+              if (w > h) {
+                h = Math.round((h * maxDim) / w);
+                w = maxDim;
+              } else {
+                w = Math.round((w * maxDim) / h);
+                h = maxDim;
+              }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, w, h);
+            const dataUrl = canvas.toDataURL('image/jpeg', quality);
+            resolve({
+              dataUrl,
+              base64: dataUrl.split(',')[1],
+              mimeType: 'image/jpeg'
+            });
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function analyzeReceiptWithGemini(base64Data, mimeType) {
+      const apiKey = "";
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+      const prompt = `Kamu adalah asisten pembukuan restoran pizza di Indonesia.
+Analisis foto nota/struk belanja ini dengan teliti.
+Ekstrak informasi berikut:
+1. "title": ringkasan singkat barang yang dibeli (contoh: "Keju Mozzarella 5kg & Tepung Cakra", atau nama item utama di nota).
+2. "supplier": nama toko/supermarket/supplier pada header nota.
+3. "totalIdr": total akhir pembayaran dalam Rupiah sebagai angka murni tanpa titik/koma (contoh: 450000). Perhatikan baris TOTAL / GRAND TOTAL / BAYAR.
+4. "date": tanggal transaksi dalam format YYYY-MM-DD (jika tidak ada tahun/tanggal, gunakan "${new Date().toISOString().split('T')[0]}").
+5. "category": pilih SATU kategori paling tepat dari daftar persis ini:
+   - "Tepung & Adonan"
+   - "Keju & Topping"
+   - "Saus & Bumbu"
+   - "Kemasan & Box"
+   - "Gas, Listrik & Air"
+   - "Gaji & Operasional"
+6. "rawSummary": daftar item belanja beserta harga masing-masing yang terbaca pada nota dalam teks rapi.`;
+
+      const payload = {
+        contents: [
+          {
+            role: "user",
+            parts: [
+              { text: prompt },
+              {
+                inlineData: {
+                  mimeType: mimeType,
+                  data: base64Data
+                }
+              }
+            ]
+          }
+        ],
+        generationConfig: {
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: "OBJECT",
+            properties: {
+              title: { type: "STRING" },
+              supplier: { type: "STRING" },
+              totalIdr: { type: "NUMBER" },
+              date: { type: "STRING" },
+              category: {
+                type: "STRING",
+                enum: [
+                  "Tepung & Adonan",
+                  "Keju & Topping",
+                  "Saus & Bumbu",
+                  "Kemasan & Box",
+                  "Gas, Listrik & Air",
+                  "Gaji & Operasional"
+                ]
+              },
+              rawSummary: { type: "STRING" }
+            },
+            required: ["title", "supplier", "totalIdr", "date", "category", "rawSummary"]
+          }
+        }
+      };
+
+      const delays = [1000, 2000, 4000];
+      for (let attempt = 0; attempt <= delays.length; attempt++) {
+        try {
+          const response = await fetch(apiUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          if (!response.ok) throw new Error('HTTP ' + response.status);
+          const result = await response.json();
+          const jsonText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (!jsonText) throw new Error('Respons AI kosong.');
+          return JSON.parse(jsonText);
+        } catch (err) {
+          if (attempt === delays.length) throw err;
+          await new Promise(r => setTimeout(r, delays[attempt]));
+        }
+      }
+    }
+
     function parseReceiptTextToFields(rawText) {
-      const lines = rawText
-        .split(/\r?\n/)
-        .map(l => l.trim())
-        .filter(Boolean);
-
-      // 1. Deteksi Supplier / Nama Toko (biasanya di 1-2 baris paling atas)
+      const lines = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
       const supplierLine = lines.find(l => l.length >= 3 && !/^[0-9\W]+$/.test(l)) || '';
-
-      // 2. Deteksi Total Nominal Belanja (prioritaskan baris yang memuat kata TOTAL / BAYAR / JUMLAH)
       let detectedAmount = 0;
       const totalKeywords = /(grand\s*total|total\s*belanja|total\s*bayar|total|jumlah|tagihan|amount|subtotal)/i;
       const numberRegex = /(?:rp\.?\s*)?([0-9]{1,3}(?:[.,][0-9]{3})+|[0-9]{4,9})(?:[.,][0-9]{2})?/gi;
@@ -1441,11 +1615,10 @@
         let match;
         numberRegex.lastIndex = 0;
         while ((match = numberRegex.exec(line)) !== null) {
-          // Bersihkan pemisah ribuan titik/koma
           const cleanDigits = match[1].replace(/[.,]/g, '');
           const val = parseInt(cleanDigits, 10);
-          if (!isNaN(val) && val >= 500 && val < 1000000000) {
-            if (val > maxInLine) maxInLine = val;
+          if (!isNaN(val) && val >= 500 && val < 1000000000 && val > maxInLine) {
+            maxInLine = val;
           }
         }
         return maxInLine;
@@ -1460,8 +1633,6 @@
           }
         }
       }
-
-      // Fallback: ambil angka terbesar di seluruh nota jika kata "TOTAL" tidak terbaca jelas
       if (detectedAmount === 0) {
         lines.forEach(line => {
           const val = extractMaxNumFromLine(line);
@@ -1469,49 +1640,62 @@
         });
       }
 
-      // 3. Deteksi Tanggal (format DD/MM/YYYY, DD-MM-YYYY, atau YYYY-MM-DD)
-      let detectedDate = '';
-      const dateMatch = rawText.match(/\b(\d{2})[\/\-](\d{2})[\/\-](20\d{2})\b/) ||
-                        rawText.match(/\b(20\d{2})[\/\-](\d{2})[\/\-](\d{2})\b/);
-      if (dateMatch) {
-        if (dateMatch[1].length === 4) {
-          detectedDate = `${dateMatch[1]}-${dateMatch[2]}-${dateMatch[3]}`;
-        } else {
-          detectedDate = `${dateMatch[3]}-${dateMatch[2]}-${dateMatch[1]}`;
-        }
-      }
-
-      // 4. Deteksi Otomatis Kategori Bahan Restoran Pizza dari kata kunci item di nota
       const lower = rawText.toLowerCase();
       let detectedCategory = 'Keju & Topping';
-      let itemSummary = 'Belanja Nota';
-
+      let itemSummary = supplierLine ? 'Belanja di ' + supplierLine.slice(0, 32) : 'Belanja Nota';
       if (/(tepung|cakra|terigu|ragi|yeast|dough|adonan)/.test(lower)) {
         detectedCategory = 'Tepung & Adonan';
         itemSummary = 'Belanja Tepung & Bahan Adonan';
-      } else if (/(keju|mozzarella|mozarela|cheddar|pepperoni|sosis|daging|jamur|paprika)/.test(lower)) {
+      } else if (/(keju|mozzarella|mozarela|cheddar|pepperoni|sosis|daging|jamur)/.test(lower)) {
         detectedCategory = 'Keju & Topping';
         itemSummary = 'Belanja Keju & Topping Pizza';
-      } else if (/(saus|tomat|pasta|oregano|bumbu|minyak|olive|mayo)/.test(lower)) {
+      } else if (/(saus|tomat|pasta|oregano|bumbu|minyak)/.test(lower)) {
         detectedCategory = 'Saus & Bumbu';
         itemSummary = 'Belanja Saus & Bumbu Pizza';
-      } else if (/(box|dus|kardus|kemasan|plastik|kertas|cup)/.test(lower)) {
+      } else if (/(box|dus|kardus|kemasan|plastik)/.test(lower)) {
         detectedCategory = 'Kemasan & Box';
         itemSummary = 'Belanja Kemasan & Box Pizza';
       } else if (/(gas|lpg|elpiji|listrik|pln|pdam|air)/.test(lower)) {
         detectedCategory = 'Gas, Listrik & Air';
         itemSummary = 'Pembayaran Gas / Listrik / Air';
-      } else if (supplierLine) {
-        itemSummary = 'Belanja di ' + supplierLine.slice(0, 32);
       }
 
       return {
         supplier: supplierLine.slice(0, 45),
-        amount: detectedAmount,
-        date: detectedDate,
+        totalIdr: detectedAmount,
+        date: new Date().toISOString().split('T')[0],
         category: detectedCategory,
-        title: itemSummary
+        title: itemSummary,
+        rawSummary: rawText
       };
+    }
+
+    async function recordExpenseAndPushToSheets({ title, amountIdr, category, supplier, date }) {
+      const amountUsd = amountIdr / EXCHANGE_RATE_IDR;
+      const newTx = {
+        id: 'tx-' + Date.now(),
+        type: 'expense',
+        title: title || 'Belanja Nota Pizza',
+        category: category || 'Keju & Topping',
+        supplier: supplier || '',
+        amount: amountUsd,
+        date: date || new Date().toISOString().split('T')[0],
+        status: 'Completed'
+      };
+
+      state.transactions.unshift(newTx);
+      const b = state.budgets.find(x => x.category.toLowerCase() === newTx.category.toLowerCase());
+      if (b) b.spent += amountUsd;
+
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
+      renderAll();
+
+      if (window.sheetsConfig && window.sheetsConfig.url) {
+        await window.syncWithGoogleSheets('push', true);
+      }
+      return newTx;
     }
 
     window.handleReceiptUpload = async function(event) {
@@ -1526,42 +1710,34 @@
       const pctLabel = document.getElementById('ocr-progress-pct');
       const progressBar = document.getElementById('ocr-progress-bar');
       const rawTextArea = document.getElementById('ocr-raw-text');
+      const autoSave = document.getElementById('ocr-auto-save-toggle')?.checked;
 
       if (statusArea) statusArea.classList.remove('hidden');
-      if (previewImg) previewImg.src = URL.createObjectURL(file);
-      if (statusLabel) statusLabel.textContent = 'Memproses gambar nota...';
-      if (pctLabel) pctLabel.textContent = '5%';
-      if (progressBar) progressBar.style.width = '5%';
+      if (statusLabel) statusLabel.textContent = 'Mengoptimalkan foto nota...';
+      if (pctLabel) pctLabel.textContent = '20%';
+      if (progressBar) progressBar.style.width = '20%';
 
       try {
-        if (!window.Tesseract) {
-          throw new Error('Library OCR belum siap. Periksa koneksi internet.');
+        const compressed = await compressImageToBase64(file);
+        if (previewImg) previewImg.src = compressed.dataUrl;
+
+        if (statusLabel) statusLabel.textContent = 'Gemini AI membaca item & total nota...';
+        if (pctLabel) pctLabel.textContent = '55%';
+        if (progressBar) progressBar.style.width = '55%';
+
+        let parsed;
+        try {
+          parsed = await analyzeReceiptWithGemini(compressed.base64, compressed.mimeType);
+        } catch (aiErr) {
+          // Fallback ke Tesseract lokal bila offline / API tidak terjangkau
+          if (statusLabel) statusLabel.textContent = 'Membaca nota via OCR lokal...';
+          const ocrRes = await Tesseract.recognize(compressed.dataUrl, 'ind+eng');
+          parsed = parseReceiptTextToFields(ocrRes?.data?.text || '');
         }
 
-        const result = await Tesseract.recognize(file, 'ind+eng', {
-          logger: (m) => {
-            if (m.status === 'recognizing text' && typeof m.progress === 'number') {
-              const pct = Math.max(10, Math.round(m.progress * 100));
-              if (pctLabel) pctLabel.textContent = pct + '%';
-              if (progressBar) progressBar.style.width = pct + '%';
-              if (statusLabel) statusLabel.textContent = 'Menerjemahkan teks nota...';
-            }
-          }
-        });
-
-        const text = (result && result.data && result.data.text) ? result.data.text.trim() : '';
-        if (rawTextArea) rawTextArea.value = text || '(Tidak ada teks yang terbaca dari foto)';
-
-        if (statusLabel) statusLabel.textContent = 'Selesai diterjemahkan!';
-        if (pctLabel) pctLabel.textContent = '100%';
-        if (progressBar) progressBar.style.width = '100%';
-
-        if (!text) {
-          window.showToast('Teks pada foto nota kurang jelas. Silakan isi manual atau foto ulang.', 'error');
-          return;
+        if (rawTextArea) {
+          rawTextArea.value = parsed.rawSummary || '(Rincian nota terbaca)';
         }
-
-        const parsed = parseReceiptTextToFields(text);
 
         const titleInp = document.getElementById('tx-form-title');
         const amountInp = document.getElementById('tx-form-amount');
@@ -1573,18 +1749,48 @@
         if (supInp && parsed.supplier) supInp.value = parsed.supplier;
         if (catSel && parsed.category) catSel.value = parsed.category;
         if (dateInp && parsed.date) dateInp.value = parsed.date;
-
-        if (amountInp && parsed.amount > 0) {
-          // Sesuaikan angka jika mata uang aktif sedang dalam USD
-          const displayVal = state.currency === 'USD'
-            ? (parsed.amount / EXCHANGE_RATE_IDR).toFixed(2)
-            : parsed.amount;
-          amountInp.value = displayVal;
+        if (amountInp && parsed.totalIdr > 0) {
+          amountInp.value = state.currency === 'USD'
+            ? (parsed.totalIdr / EXCHANGE_RATE_IDR).toFixed(2)
+            : parsed.totalIdr;
         }
 
-        window.showToast('Nota berhasil diterjemahkan! Silakan periksa kembali nominal & simpan.', 'success');
+        if (pctLabel) pctLabel.textContent = '90%';
+        if (progressBar) progressBar.style.width = '90%';
+
+        // Jika opsi Auto-Input aktif & nominal terbaca > 0, langsung simpan & kirim ke Google Sheets
+        if (autoSave && parsed.totalIdr > 0) {
+          if (statusLabel) statusLabel.textContent = 'Menyimpan otomatis ke Google Sheets...';
+          await recordExpenseAndPushToSheets({
+            title: parsed.title,
+            amountIdr: parsed.totalIdr,
+            category: parsed.category,
+            supplier: parsed.supplier,
+            date: parsed.date
+          });
+
+          if (pctLabel) pctLabel.textContent = '100%';
+          if (progressBar) progressBar.style.width = '100%';
+          if (statusLabel) statusLabel.textContent = 'Tersimpan ke Google Sheets!';
+
+          const hasSheets = Boolean(window.sheetsConfig && window.sheetsConfig.url);
+          window.showToast(
+            `AI mencatat "${parsed.title}" (Rp ${Number(parsed.totalIdr).toLocaleString('id-ID')})` +
+            (hasSheets ? ' & terkirim ke Google Sheets!' : ' ke buku kas!'),
+            'success'
+          );
+
+          setTimeout(() => {
+            window.closeModal('tx-modal');
+          }, 700);
+        } else {
+          if (pctLabel) pctLabel.textContent = '100%';
+          if (progressBar) progressBar.style.width = '100%';
+          if (statusLabel) statusLabel.textContent = 'Selesai dibaca AI! Periksa & klik Simpan.';
+          window.showToast('Nota selesai dibaca AI. Silakan cek detail sebelum menyimpan.', 'info');
+        }
       } catch (err) {
-        if (statusLabel) statusLabel.textContent = 'Gagal membaca nota';
+        if (statusLabel) statusLabel.textContent = 'Gagal memproses nota';
         window.showToast('Gagal membaca foto nota: ' + err.message, 'error');
       }
     };

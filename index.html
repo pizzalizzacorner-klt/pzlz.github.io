@@ -73,7 +73,7 @@
     // =========================================================================
     // GLOBAL AUTH, STORAGE & SYNC CONTROLLERS
     // =========================================================================
-    const AUTH_STORAGE_KEY = 'steadi_auth_creds_v1';
+    const AUTH_STORAGE_KEY = 'steadi_auth_creds_v2';
     const SESSION_STORAGE_KEY = 'steadi_auth_session_v1';
     const SHEETS_CONFIG_KEY = 'steadi_sheets_cfg_v1';
     const DEFAULT_SHEETS_URL = 'https://script.google.com/macros/s/AKfycbxJZd6Er7W7qrtfEm6puyGYc4SAJsNOZOGzd4y9D3Xpd6XqgEKVz7400OC5LmQdH8Yy9Q/exec';
@@ -82,8 +82,8 @@
 
     const defaultAuthCreds = {
       username: 'admin',
-      passwordHash: btoa('steadi2026'),
-      pinHash: btoa('2026'),
+      passwordHash: btoa('2311'),
+      pinHash: btoa('2311'),
       idleMinutes: 0
     };
 
@@ -200,20 +200,6 @@
       if (window.lucide) lucide.createIcons();
     };
 
-    window.fillDemoCredentials = function() {
-      const uInp = document.getElementById('login-username');
-      const pInp = document.getElementById('login-password');
-      if (uInp) uInp.value = window.authCreds.username || 'admin';
-      if (pInp) pInp.value = atob(window.authCreds.passwordHash);
-
-      const pinDigits = document.querySelectorAll('.pin-digit');
-      const savedPin = atob(window.authCreds.pinHash);
-      pinDigits.forEach((el, i) => {
-        el.value = savedPin[i] || '';
-      });
-      window.hideLoginError();
-    };
-
     window.completeLogin = function(remember) {
       window._isAuthInMemory = true;
       try {
@@ -245,24 +231,37 @@
       const password = rawPassword.trim();
       const remember = Boolean(document.getElementById('login-remember')?.checked);
 
+      // 1. Jika terhubung ke Google Sheets, prioritaskan pengecekan ke sheet "Users" di luar index.html
+      if (window.sheetsConfig && window.sheetsConfig.url) {
+        try {
+          const res = await fetch(`${window.sheetsConfig.url}?action=verifyUser&username=${encodeURIComponent(username)}&password=${encodeURIComponent(password)}`);
+          const json = await res.json();
+          if (json && json.status === 'success') {
+            if (json.authenticated) {
+              window.authCreds.username = username;
+              window.authCreds.passwordHash = btoa(password);
+              saveAuthCreds();
+              window.completeLogin(remember);
+            } else {
+              window.showLoginError('Username atau password tidak sesuai.');
+            }
+            return;
+          }
+        } catch (err) {
+          // Fallback ke autentikasi lokal jika sedang offline / gagal menjangkau Google Sheets
+        }
+      }
+
+      // 2. Autentikasi lokal
       const expectedUser = (window.authCreds.username || 'admin').toLowerCase();
       const expectedPass = atob(window.authCreds.passwordHash);
       const validLocal = username.toLowerCase() === expectedUser &&
                          (rawPassword === expectedPass || password === expectedPass);
-      let validRemote = false;
 
-      if (!validLocal && window.sheetsConfig.url) {
-        try {
-          const res = await fetch(`${window.sheetsConfig.url}?action=verifyUser&username=${encodeURIComponent(username)}&password=${encodeURIComponent(password)}`);
-          const json = await res.json();
-          if (json && json.authenticated) validRemote = true;
-        } catch (err) {}
-      }
-
-      if (validLocal || validRemote) {
+      if (validLocal) {
         window.completeLogin(remember);
       } else {
-        window.showLoginError('Username atau password salah. Gunakan default admin / steadi2026.');
+        window.showLoginError('Username atau password salah.');
       }
     };
 
@@ -276,7 +275,7 @@
         document.querySelectorAll('.pin-digit').forEach(i => { i.value = ''; });
         window.completeLogin(remember);
       } else {
-        window.showLoginError('PIN 4-digit tidak sesuai (Default PIN: 2026).');
+        window.showLoginError('PIN 4-digit tidak sesuai.');
       }
     };
 
@@ -406,7 +405,7 @@
       window.authCreds = { ...defaultAuthCreds };
       saveAuthCreds();
       window.openSettingsWithTab('security');
-      if (typeof window.showToast === 'function') window.showToast('Login dikembalikan ke default (admin / steadi2026).', 'info');
+      if (typeof window.showToast === 'function') window.showToast('Kredensial login dikembalikan ke pengaturan awal.', 'info');
     };
   </script>
 </head>
@@ -517,15 +516,6 @@
             <span>Buka dengan PIN</span>
           </button>
         </form>
-
-        <div class="mt-5 pt-4 border-t border-gray-100 flex items-center justify-between gap-2 text-[11px] text-steadi-muted">
-          <div>
-            <span>Default: <strong class="text-steadi-dark">admin</strong> / <strong class="text-steadi-dark">steadi2026</strong> (PIN: <strong class="text-steadi-dark">2026</strong>)</span>
-          </div>
-          <button type="button" onclick="fillDemoCredentials()" class="px-2.5 py-1 rounded-full bg-steadi-orangeSoft text-steadi-orange hover:bg-steadi-orange hover:text-white font-bold shrink-0 transition cursor-pointer">
-            Isi Otomatis
-          </button>
-        </div>
       </div>
     </div>
   </div>
@@ -587,9 +577,8 @@
         </button>
 
         <div class="relative">
-          <button onclick="toggleProfileDropdown()" title="Profil & Kunci Aplikasi" class="w-10 h-10 rounded-full overflow-hidden border-2 border-white shadow-soft bg-gradient-to-tr from-steadi-orange to-amber-400 flex items-center justify-center text-white font-bold text-sm cursor-pointer">
-            <img src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=120&q=80" alt="User Avatar" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" class="w-full h-full object-cover" />
-            <span style="display:none;" class="w-full h-full items-center justify-center">ST</span>
+          <button onclick="toggleProfileDropdown()" title="Akun & Kunci Aplikasi" class="w-10 h-10 rounded-full bg-steadi-dark hover:bg-black text-white flex items-center justify-center shadow-soft transition cursor-pointer">
+            <i data-lucide="user" class="w-4 h-4"></i>
           </button>
 
           <div id="profile-dropdown" class="hidden absolute right-0 mt-2 w-56 bg-white rounded-2xl shadow-xl border border-steadi-border p-2 z-30">
@@ -1039,11 +1028,14 @@
   <!-- MODALS                                                                -->
   <!-- ===================================================================== -->
 
-  <!-- 1. MODAL CATAT TRANSAKSI & SCAN NOTA AI -->
-  <div id="tx-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/40 backdrop-blur-xs p-4">
-    <div class="bg-white rounded-[28px] w-full max-w-md p-6 shadow-2xl max-h-[92vh] overflow-y-auto">
+  <!-- 1. MODAL CATAT TRANSAKSI & SCAN NOTA AI (MULTI-PRODUK HINGGA 20 ITEM) -->
+  <div id="tx-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/40 backdrop-blur-xs p-3 sm:p-4">
+    <div class="bg-white rounded-[28px] w-full max-w-2xl p-5 sm:p-6 shadow-2xl max-h-[93vh] overflow-y-auto">
       <div class="flex items-center justify-between mb-4">
-        <h3 id="tx-modal-title" class="text-lg font-bold text-steadi-dark">Catat Belanja Bahan Pizza (-)</h3>
+        <div>
+          <h3 id="tx-modal-title" class="text-lg font-bold text-steadi-dark">Catat Belanja Bahan Pizza (-)</h3>
+          <p class="text-[11px] text-steadi-muted">Bisa input hingga 20 produk sekaligus dalam satu nota</p>
+        </div>
         <button type="button" onclick="closeModal('tx-modal')" class="w-8 h-8 rounded-full bg-[#F6F7F9] flex items-center justify-center text-steadi-muted hover:text-steadi-dark cursor-pointer">
           <i data-lucide="x" class="w-4 h-4"></i>
         </button>
@@ -1101,7 +1093,7 @@
         </div>
       </div>
 
-      <form onsubmit="handleAddTransaction(event)" class="space-y-3.5 text-sm">
+      <form onsubmit="handleAddTransaction(event)" class="space-y-4 text-sm">
         <div class="grid grid-cols-2 gap-2 p-1 rounded-full bg-[#F6F7F9]">
           <button type="button" id="tx-type-income" onclick="setTxFormType('income')" class="py-2 rounded-full text-xs font-bold bg-steadi-dark text-white transition cursor-pointer">
             Omzet Masuk (+)
@@ -1113,69 +1105,75 @@
 
         <input type="hidden" id="tx-form-type" value="expense" />
 
-        <div>
-          <label class="block text-xs font-semibold text-steadi-muted mb-1">Nama Item / Keterangan</label>
-          <input id="tx-form-title" type="text" required placeholder="Contoh: Cola Sprite Fanta Imut 250ml" class="w-full px-4 py-2.5 rounded-2xl bg-[#F6F7F9] text-xs font-semibold text-steadi-dark focus:outline-none focus:ring-2 focus:ring-steadi-orange/40" />
-        </div>
+        <!-- INFORMASI NOTA: SUPPLIER, TANGGAL, KASIR & CATATAN -->
+        <div class="p-3.5 rounded-2xl bg-[#F6F7F9]/80 border border-steadi-border space-y-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-steadi-muted mb-1">Toko / Supplier</label>
+              <select id="tx-form-supplier" onchange="toggleCustomSupplierInput()" class="w-full px-3.5 py-2.5 rounded-2xl bg-white border border-steadi-border text-xs font-semibold text-steadi-dark focus:outline-none focus:ring-2 focus:ring-steadi-orange/40">
+                <option value="Sariboga">Sariboga</option>
+                <option value="Sami Laris">Sami Laris</option>
+                <option value="Toko Kenanga">Toko Kenanga</option>
+                <option value="Omah Ndeso">Omah Ndeso</option>
+                <option value="Alena Frozen">Alena Frozen</option>
+                <option value="__custom__">Lainnya (Tulis Manual)...</option>
+              </select>
+              <input id="tx-form-supplier-custom" type="text" placeholder="Ketik nama toko / supplier..." class="hidden mt-2 w-full px-3.5 py-2 rounded-2xl bg-white border border-steadi-border text-xs font-semibold text-steadi-dark focus:outline-none focus:ring-2 focus:ring-steadi-orange/40" />
+            </div>
 
-        <div class="grid grid-cols-3 gap-2.5">
-          <div>
-            <label class="block text-xs font-semibold text-steadi-muted mb-1">Jumlah & Satuan</label>
-            <input id="tx-form-qty" type="text" oninput="recalcTxTotal()" placeholder="5 krat" class="w-full px-3.5 py-2.5 rounded-2xl bg-[#F6F7F9] text-xs font-semibold text-steadi-dark focus:outline-none focus:ring-2 focus:ring-steadi-orange/40" />
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-xs font-semibold text-steadi-muted mb-1">Tanggal Nota</label>
+                <input id="tx-form-date" type="date" required class="w-full px-3 py-2.5 rounded-2xl bg-white border border-steadi-border text-xs font-semibold text-steadi-dark focus:outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-steadi-muted mb-1">Kasir / PIC</label>
+                <input id="tx-form-cashier" type="text" placeholder="Contoh: Aan" class="w-full px-3 py-2.5 rounded-2xl bg-white border border-steadi-border text-xs font-semibold text-steadi-dark focus:outline-none focus:ring-2 focus:ring-steadi-orange/40" />
+              </div>
+            </div>
           </div>
-          <div>
-            <label class="block text-xs font-semibold text-steadi-muted mb-1">Harga Satuan</label>
-            <input id="tx-form-unit-price" type="number" step="0.01" min="0" oninput="recalcTxTotal()" placeholder="32000" class="w-full px-3.5 py-2.5 rounded-2xl bg-[#F6F7F9] text-xs font-semibold text-steadi-dark focus:outline-none focus:ring-2 focus:ring-steadi-orange/40" />
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-steadi-muted mb-1">Total (<span class="currency-unit">IDR</span>)</label>
-            <input id="tx-form-amount" type="number" step="0.01" min="0.01" required placeholder="160000" class="w-full px-3.5 py-2.5 rounded-2xl bg-steadi-orangeSoft/60 border border-steadi-orange/30 text-xs font-extrabold text-steadi-dark focus:outline-none focus:ring-2 focus:ring-steadi-orange/40" />
-          </div>
-        </div>
-        <div id="tx-calc-formula-hint" class="hidden -mt-1.5 px-3 py-1.5 rounded-xl bg-[#F6F7F9] text-[11px] font-semibold text-steadi-muted flex items-center justify-between">
-          <span>Kalkulasi Otomatis (Qty × Harga Satuan):</span>
-          <span id="tx-calc-formula-text" class="text-steadi-orange font-bold">5 × 32.000 = 160.000</span>
-        </div>
 
-        <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block text-xs font-semibold text-steadi-muted mb-1">Kategori Restoran Pizza</label>
-            <select id="tx-form-category" class="w-full px-3.5 py-2.5 rounded-2xl bg-[#F6F7F9] text-xs font-semibold text-steadi-dark focus:outline-none">
-              <optgroup label="Belanja Bahan & Minuman">
-                <option value="Tepung & Adonan">Tepung & Adonan (Dough)</option>
-                <option value="Keju & Topping">Keju Mozzarella & Topping</option>
-                <option value="Saus & Bumbu">Saus Tomat & Bumbu</option>
-                <option value="Minuman & Pelengkap">Minuman & Pelengkap</option>
-                <option value="Kemasan & Box">Kemasan / Box Pizza</option>
-                <option value="Gas, Listrik & Air">Gas Oven, Listrik & Air</option>
-                <option value="Gaji & Operasional">Gaji Karyawan & Operasional</option>
-              </optgroup>
-              <optgroup label="Pemasukan / Omzet Pizza">
-                <option value="Dine-in">Penjualan Dine-in</option>
-                <option value="Delivery">Takeaway & Online Delivery</option>
-                <option value="Catering">Catering & Event Pizza</option>
-              </optgroup>
-            </select>
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-steadi-muted mb-1">Tanggal</label>
-            <input id="tx-form-date" type="date" required class="w-full px-3.5 py-2.5 rounded-2xl bg-[#F6F7F9] text-xs font-semibold text-steadi-dark focus:outline-none" />
+            <label class="block text-xs font-semibold text-steadi-muted mb-1">Catatan Nota (Opsional)</label>
+            <input id="tx-form-notes" type="text" placeholder="Contoh: Belanja stok akhir pekan / Bayar tunai / No. Nota 102" class="w-full px-3.5 py-2.5 rounded-2xl bg-white border border-steadi-border text-xs font-medium text-steadi-dark focus:outline-none focus:ring-2 focus:ring-steadi-orange/40" />
           </div>
         </div>
 
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs font-semibold text-steadi-muted mb-1">Toko / Supplier</label>
-            <input id="tx-form-supplier" type="text" placeholder="Contoh: Toko Kenanga" class="w-full px-3.5 py-2.5 rounded-2xl bg-[#F6F7F9] text-xs font-semibold text-steadi-dark focus:outline-none focus:ring-2 focus:ring-steadi-orange/40" />
+        <!-- DAFTAR PRODUK DALAM 1 NOTA (MAKSIMAL 20 PRODUK) -->
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-bold text-steadi-dark">Daftar Produk dalam Nota</span>
+              <span id="tx-items-count-badge" class="px-2.5 py-0.5 rounded-full bg-steadi-orangeSoft text-steadi-orange text-[11px] font-bold">1 / 20 Produk</span>
+            </div>
+            <button type="button" id="btn-add-tx-item" onclick="addTxItemRow()" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-steadi-dark hover:bg-black text-white text-[11px] font-bold transition cursor-pointer">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+              <span>Tambah Produk</span>
+            </button>
           </div>
+
+          <!-- Container Baris Produk -->
+          <div id="tx-items-container" class="space-y-2.5 max-h-[320px] overflow-y-auto pr-1"></div>
+
+          <button type="button" id="btn-add-tx-item-bottom" onclick="addTxItemRow()" class="w-full py-2 rounded-2xl border border-dashed border-gray-300 hover:border-steadi-orange hover:bg-steadi-orangeSoft/40 text-xs font-semibold text-steadi-muted hover:text-steadi-orange transition flex items-center justify-center gap-1.5 cursor-pointer">
+            <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i>
+            <span>+ Tambah Baris Produk Lainnya (Maks. 20)</span>
+          </button>
+        </div>
+
+        <!-- RINGKASAN GRAND TOTAL NOTA -->
+        <div class="p-3.5 rounded-2xl bg-steadi-dark text-white flex items-center justify-between">
           <div>
-            <label class="block text-xs font-semibold text-steadi-muted mb-1">Kasir / PIC</label>
-            <input id="tx-form-cashier" type="text" placeholder="Contoh: Aan" class="w-full px-3.5 py-2.5 rounded-2xl bg-[#F6F7F9] text-xs font-semibold text-steadi-dark focus:outline-none focus:ring-2 focus:ring-steadi-orange/40" />
+            <div class="text-[11px] text-white/70">Grand Total Nota (<span id="tx-summary-item-count">1 produk</span>)</div>
+            <div class="text-[10px] text-white/50">Harga otomatis terformat titik ribuan</div>
+          </div>
+          <div id="tx-grand-total-display" class="text-lg sm:text-xl font-extrabold text-steadi-orange">
+            Rp 0
           </div>
         </div>
 
-        <button type="submit" class="w-full py-3 rounded-full bg-steadi-orange hover:bg-steadi-orangeHover text-white text-xs font-bold shadow-orangeGlow transition cursor-pointer">
-          Simpan Catatan Keuangan
+        <button type="submit" class="w-full py-3.5 rounded-full bg-steadi-orange hover:bg-steadi-orangeHover text-white text-xs font-bold shadow-orangeGlow transition cursor-pointer">
+          Simpan Semua Catatan Nota
         </button>
       </form>
     </div>
@@ -1197,7 +1195,7 @@
         </div>
         <div>
           <label class="block text-xs font-semibold text-steadi-muted mb-1">Jumlah Tagihan (<span class="currency-unit">IDR</span>)</label>
-          <input id="req-amount" type="number" step="0.01" min="1" required placeholder="1500000" class="w-full px-4 py-2.5 rounded-2xl bg-[#F6F7F9] text-xs font-bold text-steadi-dark focus:outline-none" />
+          <input id="req-amount" type="text" inputmode="numeric" oninput="formatStandalonePriceInput(this)" required placeholder="1.500.000" class="w-full px-4 py-2.5 rounded-2xl bg-[#F6F7F9] text-xs font-bold text-steadi-dark focus:outline-none" />
         </div>
         <button type="submit" class="w-full py-3 rounded-full bg-steadi-dark hover:bg-black text-white text-xs font-bold transition cursor-pointer">
           Kirim & Catat Tagihan
@@ -1223,11 +1221,11 @@
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="block text-xs font-semibold text-steadi-muted mb-1">Terkumpul (<span class="currency-unit">IDR</span>)</label>
-            <input id="goal-current" type="number" min="0" required placeholder="2000000" class="w-full px-4 py-2.5 rounded-2xl bg-[#F6F7F9] text-xs font-bold text-steadi-dark focus:outline-none" />
+            <input id="goal-current" type="text" inputmode="numeric" oninput="formatStandalonePriceInput(this)" required placeholder="2.000.000" class="w-full px-4 py-2.5 rounded-2xl bg-[#F6F7F9] text-xs font-bold text-steadi-dark focus:outline-none" />
           </div>
           <div>
             <label class="block text-xs font-semibold text-steadi-muted mb-1">Target (<span class="currency-unit">IDR</span>)</label>
-            <input id="goal-target" type="number" min="1" required placeholder="15000000" class="w-full px-4 py-2.5 rounded-2xl bg-[#F6F7F9] text-xs font-bold text-steadi-dark focus:outline-none" />
+            <input id="goal-target" type="text" inputmode="numeric" oninput="formatStandalonePriceInput(this)" required placeholder="15.000.000" class="w-full px-4 py-2.5 rounded-2xl bg-[#F6F7F9] text-xs font-bold text-steadi-dark focus:outline-none" />
           </div>
         </div>
         <button type="submit" class="w-full py-3 rounded-full bg-steadi-orange hover:bg-steadi-orangeHover text-white text-xs font-bold shadow-orangeGlow transition cursor-pointer">
@@ -1253,7 +1251,7 @@
         </div>
         <div>
           <label class="block text-xs font-semibold text-steadi-muted mb-1">Batas Anggaran (<span class="currency-unit">IDR</span>)</label>
-          <input id="budget-limit" type="number" min="1" required placeholder="5000000" class="w-full px-4 py-2.5 rounded-2xl bg-[#F6F7F9] text-xs font-bold text-steadi-dark focus:outline-none" />
+          <input id="budget-limit" type="text" inputmode="numeric" oninput="formatStandalonePriceInput(this)" required placeholder="5.000.000" class="w-full px-4 py-2.5 rounded-2xl bg-[#F6F7F9] text-xs font-bold text-steadi-dark focus:outline-none" />
         </div>
         <button type="submit" class="w-full py-3 rounded-full bg-steadi-dark text-white text-xs font-bold transition cursor-pointer">
           Simpan Anggaran
@@ -1350,7 +1348,7 @@
             </div>
             <div>
               <label class="block text-xs font-semibold text-steadi-muted mb-1">4-Digit Quick PIN</label>
-              <input id="sec-pin" type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required placeholder="2026" class="w-full px-3.5 py-2.5 rounded-2xl bg-[#F6F7F9] text-xs sm:text-sm font-bold tracking-widest text-steadi-dark focus:outline-none focus:ring-2 focus:ring-steadi-orange/40" />
+              <input id="sec-pin" type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required placeholder="••••" class="w-full px-3.5 py-2.5 rounded-2xl bg-[#F6F7F9] text-xs sm:text-sm font-bold tracking-widest text-steadi-dark focus:outline-none focus:ring-2 focus:ring-steadi-orange/40" />
             </div>
           </div>
 
@@ -1470,19 +1468,293 @@
       }
     };
 
+    // =========================================================================
+    // FORMAT ANGKA TITIK RIBUAN OTOMATIS & MULTI-PRODUK NOTA (MAKS. 20 ITEM)
+    // =========================================================================
+    const MAX_NOTA_ITEMS = 20;
+    const KNOWN_SUPPLIERS = ['Sariboga', 'Sami Laris', 'Toko Kenanga', 'Omah Ndeso', 'Alena Frozen'];
+    let txItemRows = [];
+
+    window.formatThousandDots = function(val) {
+      const digits = String(val ?? '').replace(/[^0-9]/g, '');
+      if (!digits) return '';
+      return digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    };
+
+    window.parseFormattedNumber = function(str) {
+      const cleaned = String(str ?? '').replace(/[^0-9]/g, '');
+      return cleaned ? parseInt(cleaned, 10) : 0;
+    };
+
+    window.formatStandalonePriceInput = function(inputEl) {
+      if (!inputEl) return;
+      const rawDigits = inputEl.value.replace(/[^0-9]/g, '');
+      inputEl.value = window.formatThousandDots(rawDigits);
+    };
+
+    window.toggleCustomSupplierInput = function() {
+      const sel = document.getElementById('tx-form-supplier');
+      const customInp = document.getElementById('tx-form-supplier-custom');
+      if (!sel || !customInp) return;
+      const isCustom = sel.value === '__custom__';
+      customInp.classList.toggle('hidden', !isCustom);
+      if (isCustom) customInp.focus();
+    };
+
+    window.setSupplierSelectValue = function(supplierName) {
+      const sel = document.getElementById('tx-form-supplier');
+      const customInp = document.getElementById('tx-form-supplier-custom');
+      if (!sel) return;
+      const raw = (supplierName || '').trim();
+      if (!raw) {
+        sel.value = KNOWN_SUPPLIERS[0];
+        if (customInp) {
+          customInp.value = '';
+          customInp.classList.add('hidden');
+        }
+        return;
+      }
+      const matched = KNOWN_SUPPLIERS.find(s => raw.toLowerCase().includes(s.toLowerCase()) || s.toLowerCase().includes(raw.toLowerCase()));
+      if (matched) {
+        sel.value = matched;
+        if (customInp) {
+          customInp.value = '';
+          customInp.classList.add('hidden');
+        }
+      } else {
+        sel.value = '__custom__';
+        if (customInp) {
+          customInp.value = raw;
+          customInp.classList.remove('hidden');
+        }
+      }
+    };
+
+    function getSelectedSupplierValue() {
+      const sel = document.getElementById('tx-form-supplier');
+      const customInp = document.getElementById('tx-form-supplier-custom');
+      if (!sel) return '';
+      if (sel.value === '__custom__') {
+        return (customInp?.value || '').trim();
+      }
+      return sel.value;
+    }
+
+    function createEmptyTxItemRow(prefill = {}) {
+      const txType = document.getElementById('tx-form-type')?.value || 'expense';
+      const defaultCat = prefill.category || (txType === 'income' ? 'Dine-in' : 'Keju & Topping');
+      const uPrice = Number(prefill.unitPrice) || 0;
+      const totPrice = Number(prefill.total) || 0;
+      return {
+        id: 'row-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+        title: prefill.title || '',
+        category: defaultCat,
+        qty: prefill.qty || '',
+        unitPriceStr: uPrice > 0 ? window.formatThousandDots(uPrice) : '',
+        totalStr: totPrice > 0 ? window.formatThousandDots(totPrice) : ''
+      };
+    }
+
+    window.updateTxGrandTotalUI = function() {
+      const grandTotal = txItemRows.reduce((sum, r) => sum + window.parseFormattedNumber(r.totalStr), 0);
+      const count = txItemRows.length;
+
+      const badge = document.getElementById('tx-items-count-badge');
+      const summaryCount = document.getElementById('tx-summary-item-count');
+      const grandEl = document.getElementById('tx-grand-total-display');
+      const addTopBtn = document.getElementById('btn-add-tx-item');
+      const addBotBtn = document.getElementById('btn-add-tx-item-bottom');
+
+      if (badge) badge.textContent = `${count} / ${MAX_NOTA_ITEMS} Produk`;
+      if (summaryCount) summaryCount.textContent = `${count} produk`;
+      if (grandEl) {
+        grandEl.textContent = state.currency === 'USD'
+          ? '$' + grandTotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+          : 'Rp ' + window.formatThousandDots(grandTotal || 0);
+      }
+
+      const isMax = count >= MAX_NOTA_ITEMS;
+      if (addTopBtn) {
+        addTopBtn.disabled = isMax;
+        addTopBtn.classList.toggle('opacity-40', isMax);
+      }
+      if (addBotBtn) {
+        addBotBtn.disabled = isMax;
+        addBotBtn.classList.toggle('hidden', isMax);
+      }
+    };
+
+    window.renderTxItemRows = function() {
+      const container = document.getElementById('tx-items-container');
+      if (!container) return;
+
+      const txType = document.getElementById('tx-form-type')?.value || 'expense';
+      const categoryOptions = txType === 'income'
+        ? `
+          <option value="Dine-in">Penjualan Dine-in</option>
+          <option value="Delivery">Takeaway & Delivery</option>
+          <option value="Catering">Catering & Event</option>
+        `
+        : `
+          <option value="Tepung & Adonan">Tepung & Adonan</option>
+          <option value="Keju & Topping">Keju & Topping</option>
+          <option value="Saus & Bumbu">Saus & Bumbu</option>
+          <option value="Minuman & Pelengkap">Minuman & Pelengkap</option>
+          <option value="Kemasan & Box">Kemasan / Box Pizza</option>
+          <option value="Gas, Listrik & Air">Gas, Listrik & Air</option>
+          <option value="Gaji & Operasional">Gaji & Operasional</option>
+        `;
+
+      container.innerHTML = txItemRows.map((row, index) => {
+        const showDelete = txItemRows.length > 1;
+        return `
+          <div id="${row.id}" class="p-3 rounded-2xl bg-[#F6F7F9] border border-steadi-border space-y-2 transition">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="w-5 h-5 rounded-full bg-steadi-dark text-white text-[10px] font-bold inline-flex items-center justify-center shrink-0">${index + 1}</span>
+                <span class="text-[11px] font-bold text-steadi-dark">Produk #${index + 1}</span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <select onchange="handleTxRowCategoryChange('${row.id}', this.value)" class="px-2.5 py-1 rounded-full bg-white border border-steadi-border text-[11px] font-semibold text-steadi-dark focus:outline-none">
+                  ${categoryOptions.replace(`value="${row.category}"`, `value="${row.category}" selected`)}
+                </select>
+                ${showDelete ? `
+                  <button type="button" onclick="removeTxItemRow('${row.id}')" title="Hapus baris produk" class="w-6 h-6 rounded-full bg-rose-100 hover:bg-rose-500 text-rose-600 hover:text-white inline-flex items-center justify-center transition cursor-pointer">
+                    <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                  </button>
+                ` : ''}
+              </div>
+            </div>
+
+            <div>
+              <input type="text" required value="${(row.title || '').replace(/"/g, '&quot;')}" oninput="handleTxRowTitleInput('${row.id}', this.value)" placeholder="Nama produk (Contoh: Cola Sprite Fanta Imut 250ml)" class="w-full px-3.5 py-2 rounded-xl bg-white border border-steadi-border text-xs font-semibold text-steadi-dark focus:outline-none focus:ring-2 focus:ring-steadi-orange/40" />
+            </div>
+
+            <div class="grid grid-cols-3 gap-2">
+              <div>
+                <label class="block text-[10px] font-semibold text-steadi-muted mb-0.5">Qty & Satuan</label>
+                <input type="text" value="${(row.qty || '').replace(/"/g, '&quot;')}" oninput="handleTxRowQtyInput('${row.id}', this.value)" placeholder="5 krat" class="w-full px-2.5 py-1.5 rounded-xl bg-white border border-steadi-border text-xs font-semibold text-steadi-dark focus:outline-none focus:ring-2 focus:ring-steadi-orange/40" />
+              </div>
+              <div>
+                <label class="block text-[10px] font-semibold text-steadi-muted mb-0.5">Harga Satuan</label>
+                <input type="text" inputmode="numeric" value="${row.unitPriceStr}" oninput="handleTxRowPriceInput('${row.id}', 'unitPrice', this)" placeholder="32.000" class="w-full px-2.5 py-1.5 rounded-xl bg-white border border-steadi-border text-xs font-semibold text-steadi-dark focus:outline-none focus:ring-2 focus:ring-steadi-orange/40" />
+              </div>
+              <div>
+                <label class="block text-[10px] font-semibold text-steadi-muted mb-0.5">Total Harga</label>
+                <input id="total-inp-${row.id}" type="text" inputmode="numeric" required value="${row.totalStr}" oninput="handleTxRowPriceInput('${row.id}', 'total', this)" placeholder="160.000" class="w-full px-2.5 py-1.5 rounded-xl bg-steadi-orangeSoft/60 border border-steadi-orange/30 text-xs font-extrabold text-steadi-dark focus:outline-none focus:ring-2 focus:ring-steadi-orange/40" />
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      window.updateTxGrandTotalUI();
+      if (window.lucide) lucide.createIcons();
+    };
+
+    window.addTxItemRow = function(prefill = {}) {
+      if (txItemRows.length >= MAX_NOTA_ITEMS) {
+        window.showToast(`Maksimal ${MAX_NOTA_ITEMS} produk dalam 1 nota.`, 'info');
+        return;
+      }
+      txItemRows.push(createEmptyTxItemRow(prefill));
+      window.renderTxItemRows();
+      const container = document.getElementById('tx-items-container');
+      if (container) {
+        container.scrollTop = container.scrollHeight;
+      }
+    };
+
+    window.removeTxItemRow = function(rowId) {
+      if (txItemRows.length <= 1) return;
+      txItemRows = txItemRows.filter(r => r.id !== rowId);
+      window.renderTxItemRows();
+    };
+
+    window.handleTxRowCategoryChange = function(rowId, newCat) {
+      const row = txItemRows.find(r => r.id === rowId);
+      if (row) row.category = newCat;
+    };
+
+    window.handleTxRowTitleInput = function(rowId, val) {
+      const row = txItemRows.find(r => r.id === rowId);
+      if (!row) return;
+      row.title = val;
+      const txType = document.getElementById('tx-form-type')?.value || 'expense';
+      if (txType === 'expense' && val.trim().length >= 3) {
+        const detected = detectPizzaCategory(val);
+        if (detected && row.category !== detected) {
+          row.category = detected;
+          const rowEl = document.getElementById(rowId);
+          const sel = rowEl?.querySelector('select');
+          if (sel) sel.value = detected;
+        }
+      }
+    };
+
+    window.handleTxRowQtyInput = function(rowId, val) {
+      const row = txItemRows.find(r => r.id === rowId);
+      if (!row) return;
+      row.qty = val;
+
+      const numMatch = val.replace(',', '.').match(/([0-9]+(?:\.[0-9]+)?)/);
+      const qtyNum = numMatch ? parseFloat(numMatch[1]) : 0;
+      const uPrice = window.parseFormattedNumber(row.unitPriceStr);
+
+      if (qtyNum > 0 && uPrice > 0) {
+        const calcTotal = Math.round(qtyNum * uPrice);
+        row.totalStr = window.formatThousandDots(calcTotal);
+        const totInp = document.getElementById('total-inp-' + rowId);
+        if (totInp) totInp.value = row.totalStr;
+      }
+      window.updateTxGrandTotalUI();
+    };
+
+    window.handleTxRowPriceInput = function(rowId, field, inputEl) {
+      const row = txItemRows.find(r => r.id === rowId);
+      if (!row || !inputEl) return;
+
+      const formatted = window.formatThousandDots(inputEl.value);
+      inputEl.value = formatted;
+
+      if (field === 'unitPrice') {
+        row.unitPriceStr = formatted;
+        const numMatch = (row.qty || '').replace(',', '.').match(/([0-9]+(?:\.[0-9]+)?)/);
+        const qtyNum = numMatch ? parseFloat(numMatch[1]) : 1;
+        const uPrice = window.parseFormattedNumber(formatted);
+        if (uPrice > 0) {
+          const calcTotal = Math.round((qtyNum > 0 ? qtyNum : 1) * uPrice);
+          row.totalStr = window.formatThousandDots(calcTotal);
+          const totInp = document.getElementById('total-inp-' + rowId);
+          if (totInp) totInp.value = row.totalStr;
+        }
+      } else if (field === 'total') {
+        row.totalStr = formatted;
+      }
+
+      window.updateTxGrandTotalUI();
+    };
+
     window.openTxModal = function(type) {
       window.openModal('tx-modal');
+      txItemRows = [createEmptyTxItemRow()];
       window.setTxFormType(type || 'expense');
+
       const dateInput = document.getElementById('tx-form-date');
-      if (dateInput && !dateInput.value) {
+      if (dateInput) {
         dateInput.value = new Date().toISOString().split('T')[0];
       }
+      window.setSupplierSelectValue(KNOWN_SUPPLIERS[0]);
+
+      const notesInp = document.getElementById('tx-form-notes');
+      const cashierInp = document.getElementById('tx-form-cashier');
+      if (notesInp) notesInp.value = '';
+      if (cashierInp) cashierInp.value = '';
+
       const ocrArea = document.getElementById('ocr-status-area');
       const fileInp = document.getElementById('receipt-file-input');
-      const hintBox = document.getElementById('tx-calc-formula-hint');
       if (ocrArea) ocrArea.classList.add('hidden');
       if (fileInp) fileInp.value = '';
-      if (hintBox) hintBox.classList.add('hidden');
     };
 
     // =========================================================================
@@ -1716,14 +1988,14 @@
       }
 
       return {
-        supplier: supplierLine.slice(0, 45),
-        cashier,
+        supplier: supplierLine,
+        cashier: cashier,
         date: detectedDate,
-        items
+        items: items
       };
     }
 
-    function appendExpenseItemToState({ itemName, qty, unitPriceIdr, totalPriceIdr, category, supplier, cashier, date }, idxOffset = 0) {
+    function appendExpenseItemToState({ itemName, qty, unitPriceIdr, totalPriceIdr, category, supplier, cashier, notes, date }, idxOffset = 0) {
       const exactTotalIdr = Math.round(Number(totalPriceIdr) || 0);
       const amountUsd = exactTotalIdr / EXCHANGE_RATE_IDR;
       const cat = category || 'Gaji & Operasional';
@@ -1738,6 +2010,7 @@
         totalIdr: exactTotalIdr,
         supplier: supplier || '',
         cashier: cashier || '',
+        notes: notes || '',
         amount: amountUsd,
         date: date || new Date().toISOString().split('T')[0],
         status: 'Completed'
@@ -1777,12 +2050,15 @@
           parsed = await analyzeReceiptWithGemini(compressed.base64, compressed.mimeType);
         } catch (aiErr) {
           if (statusLabel) statusLabel.textContent = 'Membaca nota (OCR kontras tinggi)...';
+          if (typeof Tesseract === 'undefined') {
+            throw new Error('Modul OCR belum termuat. Silakan isi item nota secara manual.');
+          }
           const highContrastImg = await compressImageToBase64(file, 1600, 0.95, true);
           const ocrRes = await Tesseract.recognize(highContrastImg.dataUrl, 'ind+eng');
           parsed = parseReceiptTextToFields(ocrRes?.data?.text || '');
         }
 
-        const items = parsed.items || [];
+        const items = (parsed.items || []).slice(0, MAX_NOTA_ITEMS);
         const firstItem = items[0] || null;
 
         if (rawTextArea) {
@@ -1791,42 +2067,31 @@
             : 'Tidak ada item terdeteksi secara otomatis. Silakan isi manual di bawah.';
         }
 
-        window.setTxFormType('expense');
-        const titleInp = document.getElementById('tx-form-title');
-        const qtyInp = document.getElementById('tx-form-qty');
-        const unitPriceInp = document.getElementById('tx-form-unit-price');
-        const amountInp = document.getElementById('tx-form-amount');
-        const catSelect = document.getElementById('tx-form-category');
-        const suppInp = document.getElementById('tx-form-supplier');
+        window.setSupplierSelectValue(parsed.supplier || KNOWN_SUPPLIERS[0]);
         const cashierInp = document.getElementById('tx-form-cashier');
         const dateInp = document.getElementById('tx-form-date');
+        const notesVal = (document.getElementById('tx-form-notes')?.value || '').trim();
 
-        if (suppInp && parsed.supplier) suppInp.value = parsed.supplier;
         if (cashierInp && parsed.cashier) cashierInp.value = parsed.cashier;
         if (dateInp && parsed.date) dateInp.value = parsed.date;
 
-        if (firstItem) {
-          if (titleInp) titleInp.value = firstItem.itemName;
-          if (qtyInp) qtyInp.value = firstItem.qty;
-          if (unitPriceInp && firstItem.unitPriceIdr > 0) {
-            unitPriceInp.value = state.currency === 'USD'
-              ? (firstItem.unitPriceIdr / EXCHANGE_RATE_IDR).toFixed(2)
-              : firstItem.unitPriceIdr;
-          }
-          if (amountInp && firstItem.totalPriceIdr > 0) {
-            amountInp.value = state.currency === 'USD'
-              ? (firstItem.totalPriceIdr / EXCHANGE_RATE_IDR).toFixed(2)
-              : firstItem.totalPriceIdr;
-          }
-          if (catSelect && firstItem.category) catSelect.value = firstItem.category;
-          window.recalcTxTotal();
+        if (items.length > 0) {
+          txItemRows = items.map(it => createEmptyTxItemRow({
+            title: it.itemName,
+            qty: it.qty,
+            unitPrice: state.currency === 'USD' ? Math.round(it.unitPriceIdr / EXCHANGE_RATE_IDR) : it.unitPriceIdr,
+            total: state.currency === 'USD' ? Math.round(it.totalPriceIdr / EXCHANGE_RATE_IDR) : it.totalPriceIdr,
+            category: it.category
+          }));
         }
+        window.setTxFormType('expense');
 
         if (pctLabel) pctLabel.textContent = '85%';
         if (progressBar) progressBar.style.width = '85%';
 
         if (autoSave && items.length > 0) {
           if (statusLabel) statusLabel.textContent = `Menyimpan ${items.length} item ke Google Sheets...`;
+          const resolvedSupplier = getSelectedSupplierValue() || parsed.supplier || '';
 
           items.forEach((it, idx) => {
             appendExpenseItemToState({
@@ -1835,8 +2100,9 @@
               unitPriceIdr: it.unitPriceIdr,
               totalPriceIdr: it.totalPriceIdr,
               category: it.category,
-              supplier: parsed.supplier,
+              supplier: resolvedSupplier,
               cashier: parsed.cashier,
+              notes: notesVal,
               date: parsed.date
             }, idx);
           });
@@ -1888,53 +2154,69 @@
         ? 'py-2 rounded-full text-xs font-bold bg-steadi-orange text-white transition cursor-pointer'
         : 'py-2 rounded-full text-xs font-bold text-steadi-muted transition cursor-pointer';
 
-      const catSelect = document.getElementById('tx-form-category');
-      if (catSelect) {
-        catSelect.value = isInc ? 'Dine-in' : 'Keju & Topping';
-      }
+      txItemRows.forEach(r => {
+        if (isInc && !['Dine-in', 'Delivery', 'Catering'].includes(r.category)) {
+          r.category = 'Dine-in';
+        } else if (!isInc && ['Dine-in', 'Delivery', 'Catering'].includes(r.category)) {
+          r.category = 'Keju & Topping';
+        }
+      });
+      window.renderTxItemRows();
     };
 
     window.handleAddTransaction = function(e) {
       e.preventDefault();
       const type = document.getElementById('tx-form-type').value;
-      const title = document.getElementById('tx-form-title').value.trim();
-      const qty = (document.getElementById('tx-form-qty')?.value || '').trim();
-      const rawUnitPrice = Number(document.getElementById('tx-form-unit-price')?.value || 0);
-      const rawAmount = Number(document.getElementById('tx-form-amount').value);
-      const category = document.getElementById('tx-form-category').value;
-      const supplier = (document.getElementById('tx-form-supplier')?.value || '').trim();
+      const supplier = getSelectedSupplierValue();
       const cashier = (document.getElementById('tx-form-cashier')?.value || '').trim();
+      const notes = (document.getElementById('tx-form-notes')?.value || '').trim();
       const date = document.getElementById('tx-form-date').value;
 
-      const amountUsd = state.currency === 'IDR' ? rawAmount / EXCHANGE_RATE_IDR : rawAmount;
-      const unitPriceIdr = state.currency === 'IDR' ? Math.round(rawUnitPrice) : Math.round(rawUnitPrice * EXCHANGE_RATE_IDR);
-      const totalIdr = state.currency === 'IDR' ? Math.round(rawAmount) : Math.round(rawAmount * EXCHANGE_RATE_IDR);
-
-      state.transactions.unshift({
-        id: 'tx-' + Date.now(),
-        type,
-        title,
-        category,
-        qty,
-        unitPrice: unitPriceIdr,
-        totalIdr,
-        supplier,
-        cashier,
-        amount: amountUsd,
-        date,
-        status: 'Completed'
-      });
-
-      if (type === 'expense') {
-        const b = state.budgets.find(x => x.category.toLowerCase() === category.toLowerCase());
-        if (b) b.spent += amountUsd;
+      const validRows = txItemRows.filter(r => r.title.trim() !== '' && window.parseFormattedNumber(r.totalStr) > 0);
+      if (validRows.length === 0) {
+        window.showToast('Isi minimal 1 nama produk dan total harga.', 'error');
+        return;
       }
 
-      e.target.reset();
+      const baseTimestamp = Date.now();
+      validRows.forEach((row, idx) => {
+        const title = row.title.trim();
+        const qty = (row.qty || '').trim() || '1 pcs';
+        const rawUnitPrice = window.parseFormattedNumber(row.unitPriceStr);
+        const rawAmount = window.parseFormattedNumber(row.totalStr);
+        const category = row.category || (type === 'income' ? 'Dine-in' : 'Keju & Topping');
+
+        const amountUsd = state.currency === 'IDR' ? rawAmount / EXCHANGE_RATE_IDR : rawAmount;
+        const unitPriceIdr = state.currency === 'IDR' ? Math.round(rawUnitPrice) : Math.round(rawUnitPrice * EXCHANGE_RATE_IDR);
+        const totalIdr = state.currency === 'IDR' ? Math.round(rawAmount) : Math.round(rawAmount * EXCHANGE_RATE_IDR);
+
+        state.transactions.unshift({
+          id: 'tx-' + (baseTimestamp + idx),
+          type,
+          title,
+          category,
+          qty,
+          unitPrice: unitPriceIdr,
+          totalIdr,
+          supplier,
+          cashier,
+          notes,
+          amount: amountUsd,
+          date,
+          status: 'Completed'
+        });
+
+        if (type === 'expense') {
+          const b = state.budgets.find(x => x.category.toLowerCase() === category.toLowerCase());
+          if (b) b.spent += amountUsd;
+        }
+      });
+
+      txItemRows = [createEmptyTxItemRow()];
       window.closeModal('tx-modal');
       saveState();
       renderAll();
-      window.showToast('Item "' + title + '" berhasil disimpan!', 'success');
+      window.showToast(`${validRows.length} produk dari ${supplier || 'nota'} berhasil disimpan!`, 'success');
     };
 
     window.deleteTransaction = function(id) {
@@ -1947,7 +2229,7 @@
     window.handlePaymentRequest = function(e) {
       e.preventDefault();
       const client = document.getElementById('req-client').value.trim();
-      const rawAmount = Number(document.getElementById('req-amount').value);
+      const rawAmount = window.parseFormattedNumber(document.getElementById('req-amount').value);
       const amountUsd = state.currency === 'IDR' ? rawAmount / EXCHANGE_RATE_IDR : rawAmount;
       const totalIdr = state.currency === 'IDR' ? Math.round(rawAmount) : Math.round(rawAmount * EXCHANGE_RATE_IDR);
 
@@ -1961,6 +2243,7 @@
         totalIdr,
         supplier: client,
         cashier: '',
+        notes: '',
         amount: amountUsd,
         date: new Date().toISOString().split('T')[0],
         status: 'Pending'
@@ -1976,8 +2259,8 @@
     window.handleAddGoal = function(e) {
       e.preventDefault();
       const title = document.getElementById('goal-title').value.trim();
-      const rawCurr = Number(document.getElementById('goal-current').value);
-      const rawTarg = Number(document.getElementById('goal-target').value);
+      const rawCurr = window.parseFormattedNumber(document.getElementById('goal-current').value);
+      const rawTarg = window.parseFormattedNumber(document.getElementById('goal-target').value);
       const currUsd = state.currency === 'IDR' ? rawCurr / EXCHANGE_RATE_IDR : rawCurr;
       const targUsd = state.currency === 'IDR' ? rawTarg / EXCHANGE_RATE_IDR : rawTarg;
 
@@ -2005,7 +2288,7 @@
     window.handleAddBudget = function(e) {
       e.preventDefault();
       const category = document.getElementById('budget-category').value.trim();
-      const rawLimit = Number(document.getElementById('budget-limit').value);
+      const rawLimit = window.parseFormattedNumber(document.getElementById('budget-limit').value);
       const limitUsd = state.currency === 'IDR' ? rawLimit / EXCHANGE_RATE_IDR : rawLimit;
 
       state.budgets.push({
@@ -2317,6 +2600,7 @@
         if (t.unitPrice > 0) metaParts.push(`Satuan: Rp ${Number(t.unitPrice).toLocaleString('id-ID')}`);
         if (t.supplier) metaParts.push(`Toko: ${t.supplier}`);
         if (t.cashier) metaParts.push(`Kasir: ${t.cashier}`);
+        if (t.notes) metaParts.push(`Catatan: ${t.notes}`);
 
         return `
           <tr class="hover:bg-gray-50/80 transition">

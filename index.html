@@ -76,7 +76,7 @@
     const AUTH_STORAGE_KEY = 'steadi_auth_creds_v1';
     const SESSION_STORAGE_KEY = 'steadi_auth_session_v1';
     const SHEETS_CONFIG_KEY = 'steadi_sheets_cfg_v1';
-    const DEFAULT_SHEETS_URL = 'https://script.google.com/macros/s/AKfycbxYcE32rkewrN-o0vNRrsPXEHjgIOf23il32-xgCiIHXsy3h_ooh3MiCi-Wc0vKAoSjjw/exec';
+    const DEFAULT_SHEETS_URL = 'https://script.google.com/macros/s/AKfycbxJZd6Er7W7qrtfEm6puyGYc4SAJsNOZOGzd4y9D3Xpd6XqgEKVz7400OC5LmQdH8Yy9Q/exec';
     const STORAGE_KEY = 'steadi_finance_v2';
     const EXCHANGE_RATE_IDR = 15800;
 
@@ -1724,7 +1724,8 @@
     }
 
     function appendExpenseItemToState({ itemName, qty, unitPriceIdr, totalPriceIdr, category, supplier, cashier, date }, idxOffset = 0) {
-      const amountUsd = (Number(totalPriceIdr) || 0) / EXCHANGE_RATE_IDR;
+      const exactTotalIdr = Math.round(Number(totalPriceIdr) || 0);
+      const amountUsd = exactTotalIdr / EXCHANGE_RATE_IDR;
       const cat = category || 'Gaji & Operasional';
 
       state.transactions.unshift({
@@ -1733,7 +1734,8 @@
         title: itemName || 'Belanja Bahan Pizza',
         category: cat,
         qty: qty || '1 pcs',
-        unitPrice: Number(unitPriceIdr) || Number(totalPriceIdr) || 0,
+        unitPrice: Math.round(Number(unitPriceIdr) || exactTotalIdr || 0),
+        totalIdr: exactTotalIdr,
         supplier: supplier || '',
         cashier: cashier || '',
         amount: amountUsd,
@@ -1905,7 +1907,8 @@
       const date = document.getElementById('tx-form-date').value;
 
       const amountUsd = state.currency === 'IDR' ? rawAmount / EXCHANGE_RATE_IDR : rawAmount;
-      const unitPriceIdr = state.currency === 'IDR' ? rawUnitPrice : Math.round(rawUnitPrice * EXCHANGE_RATE_IDR);
+      const unitPriceIdr = state.currency === 'IDR' ? Math.round(rawUnitPrice) : Math.round(rawUnitPrice * EXCHANGE_RATE_IDR);
+      const totalIdr = state.currency === 'IDR' ? Math.round(rawAmount) : Math.round(rawAmount * EXCHANGE_RATE_IDR);
 
       state.transactions.unshift({
         id: 'tx-' + Date.now(),
@@ -1914,6 +1917,7 @@
         category,
         qty,
         unitPrice: unitPriceIdr,
+        totalIdr,
         supplier,
         cashier,
         amount: amountUsd,
@@ -1945,6 +1949,7 @@
       const client = document.getElementById('req-client').value.trim();
       const rawAmount = Number(document.getElementById('req-amount').value);
       const amountUsd = state.currency === 'IDR' ? rawAmount / EXCHANGE_RATE_IDR : rawAmount;
+      const totalIdr = state.currency === 'IDR' ? Math.round(rawAmount) : Math.round(rawAmount * EXCHANGE_RATE_IDR);
 
       state.transactions.unshift({
         id: 'tx-' + Date.now(),
@@ -1952,7 +1957,8 @@
         title: 'Invoice / PO: ' + client,
         category: 'Catering',
         qty: '1 paket',
-        unitPrice: state.currency === 'IDR' ? rawAmount : Math.round(rawAmount * EXCHANGE_RATE_IDR),
+        unitPrice: totalIdr,
+        totalIdr,
         supplier: client,
         cashier: '',
         amount: amountUsd,
@@ -2110,12 +2116,15 @@
     };
 
     window.exportTransactionsCSV = function() {
-      const headers = ['ID', 'Type', 'Title', 'Category', 'Qty', 'UnitPrice_IDR', 'Supplier', 'Cashier', 'Amount_USD', 'Date', 'Status'];
-      const rows = state.transactions.map(t => [
-        t.id, t.type, `"${(t.title || '').replace(/"/g, '""')}"`, `"${t.category || ''}"`,
-        `"${t.qty || ''}"`, t.unitPrice || 0, `"${t.supplier || ''}"`, `"${t.cashier || ''}"`,
-        t.amount, t.date, t.status
-      ].join(','));
+      const headers = ['ID', 'Tanggal', 'Tipe', 'Nama Item', 'Kategori', 'Qty / Satuan', 'Harga Satuan (Rp)', 'Total Harga (Rp)', 'Toko / Supplier', 'Kasir / PIC', 'Status'];
+      const rows = state.transactions.map(t => {
+        const totIdr = t.totalIdr !== undefined ? t.totalIdr : Math.round((Number(t.amount) || 0) * EXCHANGE_RATE_IDR);
+        return [
+          t.id, t.date, t.type, `"${(t.title || '').replace(/"/g, '""')}"`, `"${t.category || ''}"`,
+          `"${t.qty || ''}"`, t.unitPrice || 0, totIdr, `"${t.supplier || ''}"`, `"${t.cashier || ''}"`,
+          t.status
+        ].join(',');
+      });
       const csv = [headers.join(','), ...rows].join('\n');
       const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
@@ -2160,7 +2169,16 @@
           const res = await fetch(url);
           const json = await res.json();
           if (json && json.status === 'success' && json.data) {
-            if (Array.isArray(json.data.transactions)) state.transactions = json.data.transactions;
+            if (Array.isArray(json.data.transactions)) {
+              state.transactions = json.data.transactions.map(t => {
+                const totIdr = Number(t.totalIdr) || Math.round((Number(t.amount) || 0) * EXCHANGE_RATE_IDR);
+                return {
+                  ...t,
+                  totalIdr: totIdr,
+                  amount: Number(t.amount) || (totIdr / EXCHANGE_RATE_IDR)
+                };
+              });
+            }
             if (Array.isArray(json.data.goals)) state.goals = json.data.goals;
             if (Array.isArray(json.data.budgets)) state.budgets = json.data.budgets;
             localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -2169,13 +2187,17 @@
         }
 
         if (mode === 'push' || mode === 'sync') {
+          const normalizedTransactions = state.transactions.map(t => ({
+            ...t,
+            totalIdr: t.totalIdr !== undefined ? Math.round(Number(t.totalIdr)) : Math.round((Number(t.amount) || 0) * EXCHANGE_RATE_IDR)
+          }));
           await fetch(url, {
             method: 'POST',
             mode: 'no-cors',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               data: {
-                transactions: state.transactions,
+                transactions: normalizedTransactions,
                 goals: state.goals,
                 budgets: state.budgets
               }

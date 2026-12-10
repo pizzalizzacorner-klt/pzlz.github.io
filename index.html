@@ -1115,7 +1115,7 @@
 
           <details class="text-[11px]">
             <summary class="cursor-pointer font-semibold text-steadi-orange hover:underline select-none">
-              Lihat Rincian Item & Teks Nota dari AI
+              Lihat Daftar Item Nota Hasil Ekstraksi AI
             </summary>
             <textarea id="ocr-raw-text" rows="4" readonly class="mt-1.5 w-full p-2.5 rounded-xl bg-white/90 border border-steadi-orange/20 text-[11px] font-mono text-steadi-dark focus:outline-none"></textarea>
           </details>
@@ -1135,22 +1135,34 @@
         <input type="hidden" id="tx-form-type" value="expense" />
 
         <div>
-          <label class="block text-xs font-semibold text-steadi-muted mb-1">Keterangan Belanja / Pemasukan</label>
-          <input id="tx-form-title" type="text" required placeholder="Contoh: Beli Keju Mozzarella 10kg / Tepung Cakra / Omzet Harian" class="w-full px-4 py-2.5 rounded-2xl bg-[#F6F7F9] text-xs font-semibold text-steadi-dark focus:outline-none focus:ring-2 focus:ring-steadi-orange/40" />
+          <label class="block text-xs font-semibold text-steadi-muted mb-1">Nama Item / Keterangan</label>
+          <input id="tx-form-title" type="text" required placeholder="Contoh: Cola Sprite Fanta Imut 250ml / Keju Mozzarella" class="w-full px-4 py-2.5 rounded-2xl bg-[#F6F7F9] text-xs font-semibold text-steadi-dark focus:outline-none focus:ring-2 focus:ring-steadi-orange/40" />
+        </div>
+
+        <div class="grid grid-cols-3 gap-2.5">
+          <div>
+            <label class="block text-xs font-semibold text-steadi-muted mb-1">Qty / Satuan</label>
+            <input id="tx-form-qty" type="text" placeholder="5 krat" class="w-full px-3.5 py-2.5 rounded-2xl bg-[#F6F7F9] text-xs font-semibold text-steadi-dark focus:outline-none focus:ring-2 focus:ring-steadi-orange/40" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-steadi-muted mb-1">Harga Satuan</label>
+            <input id="tx-form-unit-price" type="number" step="0.01" min="0" placeholder="32000" class="w-full px-3.5 py-2.5 rounded-2xl bg-[#F6F7F9] text-xs font-semibold text-steadi-dark focus:outline-none focus:ring-2 focus:ring-steadi-orange/40" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-steadi-muted mb-1">Total (<span class="currency-unit">IDR</span>)</label>
+            <input id="tx-form-amount" type="number" step="0.01" min="0.01" required placeholder="160000" class="w-full px-3.5 py-2.5 rounded-2xl bg-[#F6F7F9] text-xs font-bold text-steadi-dark focus:outline-none focus:ring-2 focus:ring-steadi-orange/40" />
+          </div>
         </div>
 
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block text-xs font-semibold text-steadi-muted mb-1">Nominal (<span class="currency-unit">IDR</span>)</label>
-            <input id="tx-form-amount" type="number" step="0.01" min="0.01" required placeholder="450000" class="w-full px-4 py-2.5 rounded-2xl bg-[#F6F7F9] text-xs font-bold text-steadi-dark focus:outline-none focus:ring-2 focus:ring-steadi-orange/40" />
-          </div>
-          <div>
             <label class="block text-xs font-semibold text-steadi-muted mb-1">Kategori Restoran Pizza</label>
             <select id="tx-form-category" class="w-full px-3.5 py-2.5 rounded-2xl bg-[#F6F7F9] text-xs font-semibold text-steadi-dark focus:outline-none">
-              <optgroup label="Belanja Bahan & Operasional">
+              <optgroup label="Belanja Bahan & Minuman">
                 <option value="Tepung & Adonan">Tepung & Adonan (Dough)</option>
                 <option value="Keju & Topping">Keju Mozzarella & Topping</option>
                 <option value="Saus & Bumbu">Saus Tomat & Bumbu</option>
+                <option value="Minuman & Pelengkap">Minuman & Pelengkap</option>
                 <option value="Kemasan & Box">Kemasan / Box Pizza</option>
                 <option value="Gas, Listrik & Air">Gas Oven, Listrik & Air</option>
                 <option value="Gaji & Operasional">Gaji Karyawan & Operasional</option>
@@ -1162,16 +1174,20 @@
               </optgroup>
             </select>
           </div>
+          <div>
+            <label class="block text-xs font-semibold text-steadi-muted mb-1">Tanggal</label>
+            <input id="tx-form-date" type="date" required class="w-full px-3.5 py-2.5 rounded-2xl bg-[#F6F7F9] text-xs font-semibold text-steadi-dark focus:outline-none" />
+          </div>
         </div>
 
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block text-xs font-semibold text-steadi-muted mb-1">Supplier / Keterangan</label>
-            <input id="tx-form-supplier" type="text" placeholder="Contoh: Toko Bahan Kue / GrabFood" class="w-full px-4 py-2.5 rounded-2xl bg-[#F6F7F9] text-xs font-semibold text-steadi-dark focus:outline-none focus:ring-2 focus:ring-steadi-orange/40" />
+            <label class="block text-xs font-semibold text-steadi-muted mb-1">Toko / Supplier</label>
+            <input id="tx-form-supplier" type="text" placeholder="Contoh: Toko Kenanga" class="w-full px-3.5 py-2.5 rounded-2xl bg-[#F6F7F9] text-xs font-semibold text-steadi-dark focus:outline-none focus:ring-2 focus:ring-steadi-orange/40" />
           </div>
           <div>
-            <label class="block text-xs font-semibold text-steadi-muted mb-1">Tanggal</label>
-            <input id="tx-form-date" type="date" required class="w-full px-4 py-2.5 rounded-2xl bg-[#F6F7F9] text-xs font-semibold text-steadi-dark focus:outline-none" />
+            <label class="block text-xs font-semibold text-steadi-muted mb-1">Kasir / PIC</label>
+            <input id="tx-form-cashier" type="text" placeholder="Contoh: Aan" class="w-full px-3.5 py-2.5 rounded-2xl bg-[#F6F7F9] text-xs font-semibold text-steadi-dark focus:outline-none focus:ring-2 focus:ring-steadi-orange/40" />
           </div>
         </div>
 
@@ -1526,20 +1542,20 @@
       const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
 
       const prompt = `Kamu adalah asisten pembukuan restoran pizza di Indonesia.
-Analisis foto nota/struk belanja ini dengan teliti.
-Ekstrak informasi berikut:
-1. "title": ringkasan singkat barang yang dibeli (contoh: "Keju Mozzarella 5kg & Tepung Cakra", atau nama item utama di nota).
-2. "supplier": nama toko/supermarket/supplier pada header nota.
-3. "totalIdr": total akhir pembayaran dalam Rupiah sebagai angka murni tanpa titik/koma (contoh: 450000). Perhatikan baris TOTAL / GRAND TOTAL / BAYAR.
-4. "date": tanggal transaksi dalam format YYYY-MM-DD (jika tidak ada tahun/tanggal, gunakan "${new Date().toISOString().split('T')[0]}").
-5. "category": pilih SATU kategori paling tepat dari daftar persis ini:
-   - "Tepung & Adonan"
-   - "Keju & Topping"
-   - "Saus & Bumbu"
-   - "Kemasan & Box"
-   - "Gas, Listrik & Air"
-   - "Gaji & Operasional"
-6. "rawSummary": daftar item belanja beserta harga masing-masing yang terbaca pada nota dalam teks rapi.`;
+Tugasmu membaca foto nota/struk belanja dan mengekstrak HANYA daftar item barang yang dibeli beserta info toko & kasir.
+ABAIKAN teks non-item seperti NPWP/PKP, nomor SMS, Customer/Gudang, kode transaksi, DUS RICIKAN, peringatan retur, dan keterangan PPN.
+
+Aturan ekstraksi:
+1. "supplier": nama toko/supplier di bagian atas nota dalam format rapi (contoh: "Toko Kenanga").
+2. "cashier": nama kasir jika tertera pada nota, ambil nama utamanya saja (contoh dari "Kasir:AAN/AAN/an" menjadi "Aan", atau "" jika tidak ada).
+3. "date": tanggal transaksi pada nota diubah ke format YYYY-MM-DD (contoh dari "28-11-2026" menjadi "2026-11-28", jika tidak ada gunakan "${new Date().toISOString().split('T')[0]}").
+4. "items": array berisi SETIAP ITEM barang belanja saja (jangan masukkan baris Total/Subtotal/PPN ke dalam items):
+   - "itemName": nama barang dalam huruf kapital awal yang rapi (contoh: "Cola Sprite Fanta Imut 250ml").
+   - "qty": jumlah dan satuan barang (contoh: "5 krat" dari "5 KRT-12( )").
+   - "unitPriceIdr": harga satuan dalam Rupiah sebagai angka murni (contoh: 32000).
+   - "totalPriceIdr": harga total untuk baris item tersebut dalam Rupiah sebagai angka murni (contoh: 160000).
+   - "category": pilih SATU kategori paling sesuai dari:
+     "Tepung & Adonan", "Keju & Topping", "Saus & Bumbu", "Minuman & Pelengkap", "Kemasan & Box", "Gas, Listrik & Air", "Gaji & Operasional".`;
 
       const payload = {
         contents: [
@@ -1561,24 +1577,36 @@ Ekstrak informasi berikut:
           responseSchema: {
             type: "OBJECT",
             properties: {
-              title: { type: "STRING" },
               supplier: { type: "STRING" },
-              totalIdr: { type: "NUMBER" },
+              cashier: { type: "STRING" },
               date: { type: "STRING" },
-              category: {
-                type: "STRING",
-                enum: [
-                  "Tepung & Adonan",
-                  "Keju & Topping",
-                  "Saus & Bumbu",
-                  "Kemasan & Box",
-                  "Gas, Listrik & Air",
-                  "Gaji & Operasional"
-                ]
-              },
-              rawSummary: { type: "STRING" }
+              items: {
+                type: "ARRAY",
+                items: {
+                  type: "OBJECT",
+                  properties: {
+                    itemName: { type: "STRING" },
+                    qty: { type: "STRING" },
+                    unitPriceIdr: { type: "NUMBER" },
+                    totalPriceIdr: { type: "NUMBER" },
+                    category: {
+                      type: "STRING",
+                      enum: [
+                        "Tepung & Adonan",
+                        "Keju & Topping",
+                        "Saus & Bumbu",
+                        "Minuman & Pelengkap",
+                        "Kemasan & Box",
+                        "Gas, Listrik & Air",
+                        "Gaji & Operasional"
+                      ]
+                    }
+                  },
+                  required: ["itemName", "qty", "unitPriceIdr", "totalPriceIdr", "category"]
+                }
+              }
             },
-            required: ["title", "supplier", "totalIdr", "date", "category", "rawSummary"]
+            required: ["supplier", "cashier", "date", "items"]
           }
         }
       };
@@ -1641,43 +1669,53 @@ Ekstrak informasi berikut:
       }
 
       const lower = rawText.toLowerCase();
-      let detectedCategory = 'Keju & Topping';
+      let detectedCategory = 'Minuman & Pelengkap';
       let itemSummary = supplierLine ? 'Belanja di ' + supplierLine.slice(0, 32) : 'Belanja Nota';
-      if (/(tepung|cakra|terigu|ragi|yeast|dough|adonan)/.test(lower)) {
+      if (/(cola|sprite|fanta|minuman|teh|air mineral|sirup)/.test(lower)) {
+        detectedCategory = 'Minuman & Pelengkap';
+        itemSummary = 'Minuman Kemasan';
+      } else if (/(tepung|cakra|terigu|ragi|yeast|dough|adonan)/.test(lower)) {
         detectedCategory = 'Tepung & Adonan';
-        itemSummary = 'Belanja Tepung & Bahan Adonan';
+        itemSummary = 'Tepung & Bahan Adonan';
       } else if (/(keju|mozzarella|mozarela|cheddar|pepperoni|sosis|daging|jamur)/.test(lower)) {
         detectedCategory = 'Keju & Topping';
-        itemSummary = 'Belanja Keju & Topping Pizza';
+        itemSummary = 'Keju & Topping Pizza';
       } else if (/(saus|tomat|pasta|oregano|bumbu|minyak)/.test(lower)) {
         detectedCategory = 'Saus & Bumbu';
-        itemSummary = 'Belanja Saus & Bumbu Pizza';
+        itemSummary = 'Saus & Bumbu Pizza';
       } else if (/(box|dus|kardus|kemasan|plastik)/.test(lower)) {
         detectedCategory = 'Kemasan & Box';
-        itemSummary = 'Belanja Kemasan & Box Pizza';
-      } else if (/(gas|lpg|elpiji|listrik|pln|pdam|air)/.test(lower)) {
+        itemSummary = 'Kemasan & Box Pizza';
+      } else if (/(gas|lpg|elpiji|listrik|pln|pdam)/.test(lower)) {
         detectedCategory = 'Gas, Listrik & Air';
-        itemSummary = 'Pembayaran Gas / Listrik / Air';
+        itemSummary = 'Gas / Listrik / Air';
       }
 
       return {
         supplier: supplierLine.slice(0, 45),
-        totalIdr: detectedAmount,
+        cashier: '',
         date: new Date().toISOString().split('T')[0],
-        category: detectedCategory,
-        title: itemSummary,
-        rawSummary: rawText
+        items: detectedAmount > 0 ? [{
+          itemName: itemSummary,
+          qty: '1 paket',
+          unitPriceIdr: detectedAmount,
+          totalPriceIdr: detectedAmount,
+          category: detectedCategory
+        }] : []
       };
     }
 
-    async function recordExpenseAndPushToSheets({ title, amountIdr, category, supplier, date }) {
-      const amountUsd = amountIdr / EXCHANGE_RATE_IDR;
+    function appendExpenseItemToState({ itemName, qty, unitPriceIdr, totalPriceIdr, category, supplier, cashier, date }, idxOffset = 0) {
+      const amountUsd = (Number(totalPriceIdr) || 0) / EXCHANGE_RATE_IDR;
       const newTx = {
-        id: 'tx-' + Date.now(),
+        id: 'tx-' + (Date.now() + idxOffset),
         type: 'expense',
-        title: title || 'Belanja Nota Pizza',
-        category: category || 'Keju & Topping',
+        title: itemName || 'Item Nota Pizza',
+        category: category || 'Minuman & Pelengkap',
+        qty: qty || '',
+        unitPrice: Number(unitPriceIdr) || 0,
         supplier: supplier || '',
+        cashier: cashier || '',
         amount: amountUsd,
         date: date || new Date().toISOString().split('T')[0],
         status: 'Completed'
@@ -1686,15 +1724,6 @@ Ekstrak informasi berikut:
       state.transactions.unshift(newTx);
       const b = state.budgets.find(x => x.category.toLowerCase() === newTx.category.toLowerCase());
       if (b) b.spent += amountUsd;
-
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      } catch (e) {}
-      renderAll();
-
-      if (window.sheetsConfig && window.sheetsConfig.url) {
-        await window.syncWithGoogleSheets('push', true);
-      }
       return newTx;
     }
 
@@ -1721,7 +1750,7 @@ Ekstrak informasi berikut:
         const compressed = await compressImageToBase64(file);
         if (previewImg) previewImg.src = compressed.dataUrl;
 
-        if (statusLabel) statusLabel.textContent = 'Gemini AI membaca item & total nota...';
+        if (statusLabel) statusLabel.textContent = 'Gemini AI mengekstrak item belanja...';
         if (pctLabel) pctLabel.textContent = '55%';
         if (progressBar) progressBar.style.width = '55%';
 
@@ -1729,54 +1758,89 @@ Ekstrak informasi berikut:
         try {
           parsed = await analyzeReceiptWithGemini(compressed.base64, compressed.mimeType);
         } catch (aiErr) {
-          // Fallback ke Tesseract lokal bila offline / API tidak terjangkau
           if (statusLabel) statusLabel.textContent = 'Membaca nota via OCR lokal...';
           const ocrRes = await Tesseract.recognize(compressed.dataUrl, 'ind+eng');
           parsed = parseReceiptTextToFields(ocrRes?.data?.text || '');
         }
 
+        const items = Array.isArray(parsed.items) ? parsed.items.filter(it => (Number(it.totalPriceIdr) || 0) > 0) : [];
+        const firstItem = items[0] || null;
+
         if (rawTextArea) {
-          rawTextArea.value = parsed.rawSummary || '(Rincian nota terbaca)';
+          const linesOut = items.map((it, i) =>
+            `${i + 1}. ${it.itemName} | Qty: ${it.qty || '-'} | Satuan: Rp ${Number(it.unitPriceIdr || 0).toLocaleString('id-ID')} | Total: Rp ${Number(it.totalPriceIdr || 0).toLocaleString('id-ID')}`
+          );
+          linesOut.push(`Toko: ${parsed.supplier || '-'} | Kasir: ${parsed.cashier || '-'} | Tgl: ${parsed.date || '-'}`);
+          rawTextArea.value = linesOut.join('\n');
         }
 
         const titleInp = document.getElementById('tx-form-title');
+        const qtyInp = document.getElementById('tx-form-qty');
+        const unitInp = document.getElementById('tx-form-unit-price');
         const amountInp = document.getElementById('tx-form-amount');
         const catSel = document.getElementById('tx-form-category');
         const supInp = document.getElementById('tx-form-supplier');
+        const cashierInp = document.getElementById('tx-form-cashier');
         const dateInp = document.getElementById('tx-form-date');
 
-        if (titleInp && parsed.title) titleInp.value = parsed.title;
         if (supInp && parsed.supplier) supInp.value = parsed.supplier;
-        if (catSel && parsed.category) catSel.value = parsed.category;
+        if (cashierInp && parsed.cashier) cashierInp.value = parsed.cashier;
         if (dateInp && parsed.date) dateInp.value = parsed.date;
-        if (amountInp && parsed.totalIdr > 0) {
-          amountInp.value = state.currency === 'USD'
-            ? (parsed.totalIdr / EXCHANGE_RATE_IDR).toFixed(2)
-            : parsed.totalIdr;
+
+        if (firstItem) {
+          if (titleInp) titleInp.value = firstItem.itemName;
+          if (qtyInp) qtyInp.value = firstItem.qty || '';
+          if (unitInp && firstItem.unitPriceIdr > 0) {
+            unitInp.value = state.currency === 'USD'
+              ? (firstItem.unitPriceIdr / EXCHANGE_RATE_IDR).toFixed(2)
+              : firstItem.unitPriceIdr;
+          }
+          if (catSel && firstItem.category) catSel.value = firstItem.category;
+          if (amountInp && firstItem.totalPriceIdr > 0) {
+            amountInp.value = state.currency === 'USD'
+              ? (firstItem.totalPriceIdr / EXCHANGE_RATE_IDR).toFixed(2)
+              : firstItem.totalPriceIdr;
+          }
         }
 
         if (pctLabel) pctLabel.textContent = '90%';
         if (progressBar) progressBar.style.width = '90%';
 
-        // Jika opsi Auto-Input aktif & nominal terbaca > 0, langsung simpan & kirim ke Google Sheets
-        if (autoSave && parsed.totalIdr > 0) {
-          if (statusLabel) statusLabel.textContent = 'Menyimpan otomatis ke Google Sheets...';
-          await recordExpenseAndPushToSheets({
-            title: parsed.title,
-            amountIdr: parsed.totalIdr,
-            category: parsed.category,
-            supplier: parsed.supplier,
-            date: parsed.date
+        // Jika opsi Auto-Input aktif & ada item terbaca, masukkan setiap item dan kirim ke Google Sheets
+        if (autoSave && items.length > 0) {
+          if (statusLabel) statusLabel.textContent = `Menyimpan ${items.length} item ke Google Sheets...`;
+
+          items.forEach((it, idx) => {
+            appendExpenseItemToState({
+              itemName: it.itemName,
+              qty: it.qty,
+              unitPriceIdr: it.unitPriceIdr,
+              totalPriceIdr: it.totalPriceIdr,
+              category: it.category,
+              supplier: parsed.supplier,
+              cashier: parsed.cashier,
+              date: parsed.date
+            }, idx);
           });
+
+          try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          } catch (e) {}
+          renderAll();
+
+          if (window.sheetsConfig && window.sheetsConfig.url) {
+            await window.syncWithGoogleSheets('push', true);
+          }
 
           if (pctLabel) pctLabel.textContent = '100%';
           if (progressBar) progressBar.style.width = '100%';
           if (statusLabel) statusLabel.textContent = 'Tersimpan ke Google Sheets!';
 
+          const totalNotaIdr = items.reduce((s, it) => s + (Number(it.totalPriceIdr) || 0), 0);
           const hasSheets = Boolean(window.sheetsConfig && window.sheetsConfig.url);
           window.showToast(
-            `AI mencatat "${parsed.title}" (Rp ${Number(parsed.totalIdr).toLocaleString('id-ID')})` +
-            (hasSheets ? ' & terkirim ke Google Sheets!' : ' ke buku kas!'),
+            `${items.length} item (${firstItem.itemName}, Rp ${totalNotaIdr.toLocaleString('id-ID')})` +
+            (hasSheets ? ' masuk ke Google Sheets!' : ' tersimpan!'),
             'success'
           );
 
@@ -1786,8 +1850,8 @@ Ekstrak informasi berikut:
         } else {
           if (pctLabel) pctLabel.textContent = '100%';
           if (progressBar) progressBar.style.width = '100%';
-          if (statusLabel) statusLabel.textContent = 'Selesai dibaca AI! Periksa & klik Simpan.';
-          window.showToast('Nota selesai dibaca AI. Silakan cek detail sebelum menyimpan.', 'info');
+          if (statusLabel) statusLabel.textContent = 'Item nota siap! Periksa & klik Simpan.';
+          window.showToast('Item nota berhasil diekstrak AI. Cek detail lalu klik Simpan.', 'info');
         }
       } catch (err) {
         if (statusLabel) statusLabel.textContent = 'Gagal memproses nota';
@@ -1816,18 +1880,26 @@ Ekstrak informasi berikut:
       e.preventDefault();
       const type = document.getElementById('tx-form-type').value;
       const title = document.getElementById('tx-form-title').value.trim();
+      const qty = (document.getElementById('tx-form-qty')?.value || '').trim();
+      const rawUnitPrice = Number(document.getElementById('tx-form-unit-price')?.value || 0);
       const rawAmount = Number(document.getElementById('tx-form-amount').value);
       const category = document.getElementById('tx-form-category').value;
       const supplier = (document.getElementById('tx-form-supplier')?.value || '').trim();
+      const cashier = (document.getElementById('tx-form-cashier')?.value || '').trim();
       const date = document.getElementById('tx-form-date').value;
 
       const amountUsd = state.currency === 'IDR' ? rawAmount / EXCHANGE_RATE_IDR : rawAmount;
+      const unitPriceIdr = state.currency === 'IDR' ? rawUnitPrice : Math.round(rawUnitPrice * EXCHANGE_RATE_IDR);
+
       state.transactions.unshift({
         id: 'tx-' + Date.now(),
         type,
         title,
         category,
+        qty,
+        unitPrice: unitPriceIdr,
         supplier,
+        cashier,
         amount: amountUsd,
         date,
         status: 'Completed'
@@ -1842,7 +1914,7 @@ Ekstrak informasi berikut:
       window.closeModal('tx-modal');
       saveState();
       renderAll();
-      window.showToast('Catatan "' + title + '" berhasil disimpan!', 'success');
+      window.showToast('Item "' + title + '" berhasil disimpan!', 'success');
     };
 
     window.deleteTransaction = function(id) {
@@ -2198,11 +2270,17 @@ Ekstrak informasi berikut:
 
       tbody.innerHTML = filtered.map(t => {
         const isInc = t.type === 'income';
+        const metaParts = [];
+        if (t.qty) metaParts.push(`Qty: ${t.qty}`);
+        if (t.unitPrice > 0) metaParts.push(`Satuan: Rp ${Number(t.unitPrice).toLocaleString('id-ID')}`);
+        if (t.supplier) metaParts.push(`Toko: ${t.supplier}`);
+        if (t.cashier) metaParts.push(`Kasir: ${t.cashier}`);
+
         return `
           <tr class="hover:bg-gray-50/80 transition">
             <td class="py-3.5 px-3">
               <div class="font-semibold text-steadi-dark">${t.title}</div>
-              ${t.supplier ? `<div class="text-[11px] text-steadi-muted">Supplier/Ket: ${t.supplier}</div>` : ''}
+              ${metaParts.length ? `<div class="text-[11px] text-steadi-muted mt-0.5">${metaParts.join(' • ')}</div>` : ''}
             </td>
             <td class="py-3.5 px-3"><span class="px-2.5 py-1 rounded-full bg-[#F6F7F9] font-medium text-steadi-muted">${t.category}</span></td>
             <td class="py-3.5 px-3 text-steadi-muted">${t.date}</td>
